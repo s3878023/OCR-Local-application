@@ -40,8 +40,8 @@ final class Pictures {
         Thread.sleep(1500); // thumbnails
         picture(scene[0], out, "2-reading");
         Fx.run(() -> {
-            toggle(reader[0], "Show translation on page");
-            toggle(reader[0], "Dark mode");
+            toggle(reader[0], "Show on page");
+            toggle(reader[0], "Dark");
             ((PageView) reader[0].lookup(".page-view")).setFit(PageView.Fit.PAGE);
         });
         picture(scene[0], out, "3-dark-with-english");

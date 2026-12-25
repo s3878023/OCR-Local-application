@@ -48,6 +48,18 @@ public final class OllamaServer implements AutoCloseable {
         return Files.isRegularFile(models.resolve("manifests/registry.ollama.ai/library").resolve(parts[0]).resolve(parts[1]));
     }
 
+    /** The models that are completely downloaded, with their full names. */
+    public java.util.List<String> installed() {
+        Path library = models.resolve("manifests/registry.ollama.ai/library");
+        if (!Files.isDirectory(library)) return java.util.List.of();
+        try (var files = Files.walk(library, 2)) {
+            return files.filter(f -> Files.isRegularFile(f) && !f.getFileName().toString().startsWith("."))
+                    .map(f -> f.getParent().getFileName() + ":" + f.getFileName()).sorted().toList();
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return java.util.List.of();
+        }
+    }
+
     public synchronized void ensureRunning(String model) throws IOException, InterruptedException {
         ensureStarted();
         String installed = get("/api/tags");

@@ -89,7 +89,7 @@ Translator.command** does the same thing:
 
 ## Use it
 
-Drop a comic on the window, or choose **Open file** or **Open folder**. JPG, PNG, WEBP, CBZ, ZIP, PDF and folders of
+Drop one or more comics on the window, or choose **Open file** or **Open folder**. JPG, PNG, WEBP, CBZ, ZIP, PDF and folders of
 images work. The first page takes about 20 seconds because the models have to load.
 
 The page you're looking at is translated first. The app then carries on through the rest of the comic while you read,
@@ -103,15 +103,18 @@ close the app, it continues when you open the comic again.
 | Zoom | Cmd + and Cmd −, or hold Cmd and scroll. **W** fits the width, **P** fits the whole page |
 | Choose the languages | **Comic is in** and **Translate to**, at the top of the right panel. See below |
 | Match a bubble to its translation | Click its number or its card |
-| Show the translation on the bubbles | **Show translation on page**, or press **E** |
+| Show the translation on the bubbles | **Show on page**, or press **E** |
 | Correct a translation | Click its card, then **Edit** |
 | Fix misread text | **Edit**, correct the original text, then **Translate again** |
 | Fix a wrong box | Click its card, then **Redraw box**, and drag around the text |
 | Add text that was missed | **Add missed text**, and drag around it |
+| Read several comics in a row | Drop them all at once, or open a folder of CBZ, ZIP or PDF files. The later ones are translated while you read. On the last page, press **→** or choose **Open next comic** |
+| Switch between comics, or add more | The **Comics** menu above the small pages |
+| Try another translator | The box next to **Translate whole comic** (shown if more than one is installed). New pages use it. **Retry page** redoes a page with it |
 | Pause or continue the background translation | **Translate whole comic**. It's on by default, and uses more battery while it runs |
 | Start a page again | **Retry page** |
 | Fix the translation of a name | **Glossary**. It applies to pages translated from then on |
-| Change the bubble order | **Order**. Automatic suits most comics |
+| Change the bubble order | **Bubble order**, on the right. Automatic suits most comics |
 | Close the app | Cmd + Q. Everything is saved automatically |
 
 ### Languages

@@ -24,6 +24,10 @@
 .page-list .list-cell:filled:hover { -fx-background-color: -hover; }
 .page-list .list-cell:filled:selected { -fx-background-color: -soft; }
 
+.comics { -fx-background-color: -paper; }
+.comics > .menu-button { -fx-background-radius: 0; -fx-padding: 4 6; }
+.offer { -fx-background-color: -soft; -fx-padding: 10 12; -fx-border-color: -line transparent transparent transparent; }
+
 .text-panel { -fx-background-color: -paper; }
 .panel-header { -fx-padding: 10 12 6 12; }
 .language-bar { -fx-padding: 10 12 8 12; -fx-hgap: 8; -fx-vgap: 6; -fx-border-color: transparent transparent -line transparent; }

@@ -41,13 +41,59 @@ public final class Books {
 
     private Books() {}
 
+    /** Each comic is what open() needs. Files that aren't comics are only listed, so they don't stop the rest. */
+    public record Selection(List<List<Path>> comics, List<Path> ignored) {}
+
+    /**
+     * Sorts out what was dropped or chosen: every CBZ, ZIP, PDF and folder is a comic of its own, and loose images together
+     * are one comic. A folder that holds comic files instead of images stands for those files.
+     */
+    public static Selection comics(List<Path> paths) throws IOException {
+        for (Path p : paths) mustExist(p);
+        var comics = new java.util.ArrayList<List<Path>>();
+        var images = new java.util.ArrayList<Path>();
+        var ignored = new java.util.ArrayList<Path>();
+        for (Path p : paths.stream().map(Path::toAbsolutePath).distinct().sorted(Comparator.comparing(p -> p.getFileName().toString(), NATURAL)).toList()) {
+            if (Files.isDirectory(p)) {
+                var inside = comicFiles(p);
+                if (inside.isEmpty()) comics.add(List.of(p));
+                else inside.forEach(f -> comics.add(List.of(f)));
+            } else if (isImage(p.toString())) images.add(p);
+            else if (isComicFile(p)) comics.add(List.of(p));
+            else ignored.add(p);
+        }
+        if (!images.isEmpty()) comics.addFirst(List.copyOf(images));
+        if (comics.isEmpty()) return new Selection(paths.stream().map(List::of).toList(), List.of()); // open() explains what is wrong
+        return new Selection(List.copyOf(comics), List.copyOf(ignored));
+    }
+
+    /** The comic files in a folder, or nothing if the folder is itself a comic made of images. */
+    private static List<Path> comicFiles(Path folder) {
+        try (Stream<Path> walk = Files.walk(folder, MAX_FOLDER_DEPTH)) {
+            var files = walk.filter(Files::isRegularFile).toList();
+            if (files.stream().anyMatch(f -> isImage(folder.relativize(f).toString()))) return List.of();
+            return files.stream().filter(Books::isComicFile).sorted(Comparator.comparing(f -> folder.relativize(f).toString(), NATURAL)).toList();
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return List.of(); // open() explains what is wrong
+        }
+    }
+
+    private static boolean isComicFile(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return !name.startsWith(".") && Stream.of(".cbz", ".zip", ".pdf").anyMatch(name::endsWith);
+    }
+
+    private static void mustExist(Path p) throws BookException {
+        if (!Files.exists(p)) throw new BookException("\"" + p.getFileName() + "\" can't be found. It may have been moved or deleted.");
+    }
+
     /** Opens one comic file or folder, or several images as one book. */
     public static Book open(List<Path> paths) throws IOException {
         if (paths.isEmpty()) throw new BookException("Nothing was selected.");
-        for (Path p : paths) if (!Files.exists(p)) throw new BookException("\"" + p.getFileName() + "\" can't be found. It may have been moved or deleted.");
+        for (Path p : paths) mustExist(p);
         if (paths.size() > 1) {
             var images = paths.stream().filter(p -> isImage(p.toString())).sorted(Comparator.comparing(Path::toString, NATURAL)).toList();
-            if (images.size() != paths.size()) throw new BookException("Several files can be opened together only if they are all images. Open CBZ, ZIP and PDF files one at a time.");
+            if (images.size() != paths.size()) throw new BookException("Only images can be combined into one comic.");
             return new ImageBook(images.getFirst().toAbsolutePath().getParent().getFileName() + " (" + images.size() + " images)", images.getFirst().toAbsolutePath().getParent(), images);
         }
         Path path = paths.getFirst().toAbsolutePath();

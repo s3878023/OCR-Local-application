@@ -35,6 +35,7 @@ class ReaderTest {
     private final List<Integer> processed = new CopyOnWriteArrayList<>(), read = new CopyOnWriteArrayList<>();
     private volatile CountDownLatch gate = new CountDownLatch(0);
     private volatile IOException failure;
+    private volatile String translator;
     private Path comic;
     private boolean ahead;
     private Store store;
@@ -66,6 +67,16 @@ class ReaderTest {
         @Override
         public String translate(String chinese, Languages languages, Map<String, String> glossary) {
             return "Again " + chinese;
+        }
+
+        @Override
+        public Map<String, String> translators() {
+            return new java.util.TreeMap<>(Map.of("a", "First", "b", "Second"));
+        }
+
+        @Override
+        public void useTranslator(String name) {
+            translator = name;
         }
 
         @Override
@@ -145,7 +156,7 @@ class ReaderTest {
     void numbersFollowTheReadingOrder() throws Exception {
         waitForText("Translated and saved");
         List<String> leftFirst = Fx.get(this::englishInOrder);
-        Fx.run(() -> ((javafx.scene.control.ComboBox<ReadingOrder>) reader.lookup(".combo-box")).setValue(ReadingOrder.RIGHT_TO_LEFT));
+        Fx.run(() -> ((javafx.scene.control.ComboBox<ReadingOrder>) reader.lookup("#order")).setValue(ReadingOrder.RIGHT_TO_LEFT));
         assertEquals(List.of("Left", "Right"), leftFirst);
         assertEquals(List.of("Right", "Left"), Fx.get(this::englishInOrder));
     }
@@ -246,6 +257,65 @@ class ReaderTest {
         gate.countDown();
         waitForText("2 of 12 pages translated");
         assertEquals(List.of(1, 2), processed);
+    }
+
+    /** Three small comics with pages 21-22 and 41-42. The one between them can't be opened. */
+    private List<Path> threeComics() throws Exception {
+        for (int page : List.of(21, 22, 41, 42)) {
+            Path folder = Files.createDirectories(dir.resolve("part " + page / 20));
+            ImageIO.write(new BufferedImage(400 + page, 600, BufferedImage.TYPE_INT_RGB), "png", folder.resolve(page + ".png").toFile());
+        }
+        Files.writeString(dir.resolve("part 1b.cbz"), "damaged");
+        return List.of(dir.resolve("part 2"), dir.resolve("part 1b.cbz"), dir.resolve("part 1"));
+    }
+
+    @Test
+    void goesOnWithTheNextComic() throws Exception {
+        waitForText("Translated and saved");
+        var paths = threeComics();
+        Fx.run(() -> reader.open(paths));
+        waitForText("1 / 2");
+        waitForText("Translated and saved");
+        click("Translate whole comic");
+        assertEquals(List.of(1, 21, 22, 41, 42), waitForProcessed(5));
+        waitForText("Whole comic translated");
+        assertFalse(Fx.get(() -> shows("Last page. Next: part 2")));
+        press(KeyCode.RIGHT);
+        waitForText("Last page. Next: part 2");
+        press(KeyCode.RIGHT); // too soon, as when the key is held down
+        assertTrue(Fx.get(() -> shows("2 / 2")));
+        Thread.sleep(600);
+        press(KeyCode.RIGHT);
+        waitForText("1 / 2");
+        waitForText("Translated earlier");
+        press(KeyCode.RIGHT);
+        waitForText("2 / 2");
+        assertTrue(Fx.get(() -> !shows("Last page. Next: part 2") && reader.titleProperty().get().startsWith("part 2")));
+        Fx.run(() -> reader.add(List.of(comic)));
+        waitForText("Last page. Next: comic");
+        click("Open next comic");
+        waitForText("1 / 12");
+        assertEquals(List.of(1, 21, 22, 41, 42), processed.subList(0, 5));
+    }
+
+    private List<Integer> waitForProcessed(int count) throws Exception {
+        Fx.waitFor(count + " pages processed", () -> processed.size() >= count);
+        return List.copyOf(processed);
+    }
+
+    @Test
+    void theChosenTranslatorIsUsedAndRemembered() throws Exception {
+        waitForText("Translated and saved");
+        assertNull(translator);
+        Fx.run(() -> ((javafx.scene.control.ComboBox<?>) reader.lookup("#translator")).getSelectionModel().select(1));
+        waitForText("New pages will use Second. Choose Retry page to redo this one.");
+        assertEquals("b", translator);
+        Fx.waitFor("choice saved", () -> store.setting("translator", "").equals("b"));
+        Fx.run(reader::close);
+        translator = null;
+        newWindow();
+        assertEquals("b", translator);
+        waitForText("Translated earlier");
     }
 
     @Test

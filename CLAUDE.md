@@ -149,6 +149,11 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
   (memory speed), so the way to be faster is to write less. The reply is now `{"1": "...", "2": "..."}`, and `Reader.readAhead`
   reads the next page's text during a translation. The 14 test pages went from 125 s to 58 s, with equally good translations.
   When timing, make sure the user's open app isn't translating: it shares the same Ollama.
+- Several comics (2026-12-26): `Books.comics` splits what was opened into comics (loose images together are one). `Reader.comics`
+  is the list and `place` the one being read. With it finished, `translateLater` opens the next unfinished one (`Later`) and
+  translates it. On the last page an offer appears; right arrow or Space goes on. The list isn't remembered after closing.
+- Translator choice: `PageWorker.translators` lists the installed models, shown only if there are two or more. Saved pages stay
+  until Retry page. The public app has only Qwen, so the box is hidden there.
 - The user asked for lighter testing: a few short tests per change, no long extra runs.
 
 ## Mac app (stage 6)

@@ -27,6 +27,14 @@ public interface PageWorker extends AutoCloseable {
 
     String translate(String original, Languages languages, Map<String, String> glossary) throws Exception;
 
+    /** The translators to choose from: the name to use, and the name to show. */
+    default Map<String, String> translators() {
+        return Map.of();
+    }
+
+    /** Used from the next translation on. */
+    default void useTranslator(String name) {}
+
     @Override
     void close();
 }

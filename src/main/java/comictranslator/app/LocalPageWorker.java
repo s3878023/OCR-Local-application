@@ -25,7 +25,8 @@ public final class LocalPageWorker implements PageWorker, ModelInstaller {
 
     private final Folders folders;
     private final OllamaServer server;
-    private final Translator translator;
+    private volatile String model = MODEL;
+    private volatile Translator translator;
     private PaddleOcr ocr;
 
     LocalPageWorker(Folders folders, int port) {
@@ -55,6 +56,20 @@ public final class LocalPageWorker implements PageWorker, ModelInstaller {
         }
     }
 
+    @Override
+    public Map<String, String> translators() {
+        var names = new java.util.LinkedHashMap<String, String>();
+        for (String name : server.installed()) names.put(name, name.equals(MODEL) ? "Qwen 3.5" : name.startsWith("translategemma:") ? "TranslateGemma" : name);
+        return names;
+    }
+
+    @Override
+    public void useTranslator(String name) {
+        if (name.equals(model)) return;
+        translator = new OllamaTranslator(server.address(), name);
+        model = name;
+    }
+
     private synchronized PaddleOcr ocr() throws Exception {
         Path models = folders.ocr();
         if (!Files.exists(models.resolve("rec/inference.onnx"))) throw new java.io.IOException("The text-reading models are missing. Install the app again, or run scripts/setup.sh.");
@@ -73,7 +88,7 @@ public final class LocalPageWorker implements PageWorker, ModelInstaller {
     @Override
     public PageText translate(PageText text, Languages languages, Map<String, String> glossary) throws Exception {
         if (text.items().isEmpty()) return text;
-        server.ensureRunning(MODEL);
+        server.ensureRunning(model);
         return text.withEnglish(translator.translate(text.items().stream().map(PageText.Item::chinese).toList(), languages, glossary));
     }
 
@@ -100,7 +115,7 @@ public final class LocalPageWorker implements PageWorker, ModelInstaller {
 
     @Override
     public String translate(String original, Languages languages, Map<String, String> glossary) throws Exception {
-        server.ensureRunning(MODEL);
+        server.ensureRunning(model);
         return translator.translate(List.of(original), languages, glossary).getFirst();
     }
 

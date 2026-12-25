@@ -46,6 +46,18 @@ class BooksTest {
     }
 
     @Test
+    void severalFilesBecomeSeveralComics() throws Exception {
+        for (String n : List.of("ch10.cbz", "ch2.pdf", "2.png", "1.png", "notes.txt")) Files.write(dir.resolve(n), png(10));
+        Path comics = Files.createDirectory(dir.resolve("series")), pictures = Files.createDirectory(dir.resolve("pictures"));
+        for (String n : List.of("b.cbz", "a.zip", "._a.zip")) Files.write(comics.resolve(n), png(10));
+        Files.write(pictures.resolve("1.png"), png(10));
+        var found = Books.comics(Stream.of("ch10.cbz", "notes.txt", "2.png", "series", "ch2.pdf", "1.png", "pictures").map(dir::resolve).toList());
+        assertEquals(List.of(List.of("1.png", "2.png"), List.of("ch2.pdf"), List.of("ch10.cbz"), List.of("pictures"), List.of("a.zip"), List.of("b.cbz")),
+                found.comics().stream().map(c -> c.stream().map(p -> p.getFileName().toString()).toList()).toList());
+        assertEquals(List.of(dir.resolve("notes.txt").toAbsolutePath()), found.ignored());
+    }
+
+    @Test
     void zipSkipsJunkAndLoadsPages() throws Exception {
         Path file = dir.resolve("comic.cbz");
         try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
