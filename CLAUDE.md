@@ -81,7 +81,8 @@ usage steps.
 - [x] Stage 4: reading view built. The user said it is fine for now
 - [x] Stage 5: whole comic translated in the background while reading; 41 tests pass. The user tried it on a 41-page comic
   and said it looks good
-- [ ] Stage 6: `Comic Translator.app` built and opened with the real models. Waiting for the user's feedback
+- [x] Stage 6: `Comic Translator.app` built and opened with the real models
+- [x] Stage 7: standalone app and website published. Waiting for a try on another Mac
 
 ## Installed setup (approved and installed 2026-12-25)
 - Temurin JDK 21.0.13.1+2 (aarch64) and Maven 3.9.16, kept in `tools/` (no password; the existing Java 17 is untouched)
@@ -156,7 +157,12 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
 - The app is signed only for local use. It isn't notarised, so share the project, not the app.
 - Icon: `src/main/icon/icon.icns`. Java errors go to `data/logs/app.log`.
 
-## Version for other people (built 2026-12-25, not published yet)
+## Version for other people (published 2026-12-25)
+- Website: https://s3878023.github.io/OCR-Local-application/. Release v1.0.0 holds the DMG. The repository must stay public,
+  or the website and download stop working. Pushing to `main` updates the website.
+- For a new version: run `scripts/release.sh <version>`, then the user drags the DMG onto GitHub's new release page (it is
+  too big for the browser tool, and `gh` isn't installed). Keep the file name `Comic-Translator.dmg`.
+- Not tested yet: a full 6.6 GB download, "Open Anyway" on another Mac, macOS 15 or later, 8 GB Macs.
 - The user wants people without coding knowledge to visit a website, press Download and start. Free version: no Apple
   Developer account, so users approve the app once under Privacy & Security.
 - `scripts/release.sh [version]` (about 25 s) builds `release/Comic-Translator.dmg` (269 MB, git-ignored). It holds its own
