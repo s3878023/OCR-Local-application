@@ -1,0 +1,8 @@
+# Everything downloaded or generated. Recreate with scripts/setup.sh
+/tools/
+/models/
+/libraries/
+/data/
+/target/
+.DS_Store
+/.vscode/

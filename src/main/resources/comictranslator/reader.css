@@ -1,0 +1,52 @@
+.reader {
+    -paper: #f4f4f6; -surface: #ffffff; -line: #d9d9de; -ink: #1d1d1f; -quiet: #66666e; -accent: #0a66d8;
+    -soft: #e3eefc; -hover: #f0f0f3; -well: #dcdce1; -bad: #fde8e6; -bad-ink: #8f1d14;
+    -fx-font-size: 13px; -fx-background-color: -paper;
+    -fx-base: #ececf0; -fx-accent: -accent; -fx-focus-color: -accent; -fx-faint-focus-color: transparent;
+}
+.reader.dark {
+    -paper: #1c1c1f; -surface: #28282c; -line: #3d3d43; -ink: #f2f2f4; -quiet: #a9a9b2; -accent: #5aa2ff;
+    -soft: #24364f; -hover: #323238; -well: #131315; -bad: #4a201d; -bad-ink: #ffc9c4;
+    -fx-base: #34343a; -fx-control-inner-background: #202024;
+}
+.reader .label { -fx-text-fill: -ink; }
+.reader .tool-bar { -fx-background-color: -surface; -fx-border-color: transparent transparent -line transparent; -fx-padding: 8; -fx-spacing: 6; }
+.reader .toggle-button:selected { -fx-base: #0a66d8; -fx-background-color: #0a66d8; -fx-text-fill: white; }
+.reader .split-pane { -fx-background-color: -paper; -fx-padding: 0; }
+.reader .split-pane > .split-pane-divider { -fx-background-color: -line; -fx-padding: 0 1 0 0; }
+.reader .scroll-pane { -fx-background-color: transparent; -fx-padding: 0; }
+.reader .scroll-pane > .viewport { -fx-background-color: transparent; }
+.page-view, .page-holder { -fx-background-color: -well; }
+.page-holder { -fx-padding: 16; }
+
+.page-list { -fx-background-color: -paper; -fx-padding: 0; -fx-background-insets: 0; }
+.page-list .list-cell { -fx-background-color: transparent; -fx-padding: 8; }
+.page-list .list-cell:filled:hover { -fx-background-color: -hover; }
+.page-list .list-cell:filled:selected { -fx-background-color: -soft; }
+
+.text-panel { -fx-background-color: -paper; }
+.panel-header { -fx-padding: 10 12 6 12; }
+.panel-title { -fx-font-size: 15px; -fx-font-weight: bold; }
+.cards { -fx-padding: 4 12 16 12; }
+.card { -fx-background-color: -surface; -fx-background-radius: 8; -fx-border-color: -line; -fx-border-radius: 8; -fx-padding: 10; -fx-cursor: hand; }
+.card.hovered { -fx-background-color: -hover; }
+.card.selected { -fx-background-color: -soft; -fx-border-color: -accent; }
+.english { -fx-font-size: 15px; }
+.waiting { -fx-font-style: italic; }
+.chinese { -fx-font-family: "Hiragino Sans GB"; }
+.reader .waiting, .reader .chinese, .reader .empty-note { -fx-text-fill: -quiet; }
+.empty-note { -fx-padding: 16 4; }
+
+.reader .marker { -fx-background-color: #c2271a; -fx-background-radius: 11; -fx-text-fill: white; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center; -fx-padding: 0 4; }
+.text-box { -fx-fill: transparent; -fx-stroke: rgba(194, 39, 26, 0.45); -fx-stroke-width: 1; }
+.text-box.hovered { -fx-stroke: #c2271a; -fx-stroke-width: 2; }
+.text-box.selected { -fx-stroke: #0a66d8; -fx-stroke-width: 3; -fx-fill: rgba(10, 102, 216, 0.10); }
+.drawing-box { -fx-fill: rgba(10, 102, 216, 0.15); -fx-stroke: #0a66d8; -fx-stroke-width: 2; }
+
+.primary { -fx-base: #0a66d8; -fx-text-fill: white; }
+.status-bar { -fx-background-color: -surface; -fx-border-color: -line transparent transparent transparent; -fx-padding: 6 12; -fx-min-height: 32; }
+.error-bar { -fx-background-color: -bad; -fx-padding: 8 12; }
+.reader .error-bar .label { -fx-text-fill: -bad-ink; }
+.welcome { -fx-background-color: -paper; -fx-border-color: -line; -fx-border-style: dashed; -fx-border-width: 2; -fx-border-radius: 16; -fx-border-insets: 24; }
+.welcome.drop { -fx-border-color: -accent; -fx-background-color: -soft; }
+.welcome-title { -fx-font-size: 26px; -fx-font-weight: bold; }
