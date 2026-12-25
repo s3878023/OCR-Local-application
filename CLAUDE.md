@@ -167,9 +167,9 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
 - Icon: `src/main/icon/icon.icns`. Java errors go to `data/logs/app.log`.
 
 ## Version for other people (published 2026-12-25)
-- Website: https://s3878023.github.io/OCR-Local-application/. Release v1.0.0 holds the DMG. The repository must stay public,
+- Website: https://s3878023.github.io/OCR-Local-application/. The latest release holds the DMG. The repository must stay public,
   or the website and download stop working. Pushing to `main` updates the website.
-- The faster version (2026-12-26) is in the code and the user's own app, but the website still offers 1.0.0, by the user's choice.
+- Version 1.0.1 (2026-12-26): faster, several comics at once. Published after 1.0.0.
 - For a new version: run `scripts/release.sh <version>`, then the user drags the DMG onto GitHub's new release page (it is
   too big for the browser tool, and `gh` isn't installed). Keep the file name `Comic-Translator.dmg`.
 - Not tested yet: a full 6.6 GB download, "Open Anyway" on another Mac, macOS 15 or later, 8 GB Macs.
