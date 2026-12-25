@@ -35,7 +35,7 @@ class OllamaTranslatorTest {
 
     @Test
     void keepsTheOrderEvenIfTheModelDoesNot() throws Exception {
-        var reply = "{\"items\":[{\"number\":2,\"translation\":\"Run!\"},{\"number\":1,\"translation\":\"Hi.\"}]}";
+        var reply = "{\"2\":\"Run!\",\"1\":\"Hi.\"}";
         assertEquals(List.of("Hi.", "Run!"), translate("qwen", 200, List.of(reply), List.of("你好", "快跑"), Map.of()));
         assertEquals(1, requests.size());
     }
@@ -63,7 +63,7 @@ class OllamaTranslatorTest {
 
     @Test
     void stopsEndlessRepeats() throws Exception {
-        var reply = "{\"items\":[{\"number\":1,\"translation\":\"A" + "h".repeat(500) + "!\"},{\"number\":2,\"transl"; // cut off
+        var reply = "{\"1\":\"A" + "h".repeat(500) + "!\", \"2\": \"Ru"; // cut off
         assertEquals(List.of("Ahhh!", "Run!"), translate("qwen", 200, List.of(reply, "Run!"), List.of("啊".repeat(40), "快跑"), Map.of()));
         assertFalse(requests.getFirst().contains("啊啊啊啊"));
         assertTrue(requests.getFirst().contains("\"num_predict\":1"), "a short page gets a small limit");
@@ -72,6 +72,7 @@ class OllamaTranslatorTest {
 
     @Test
     void survivesACutOffReply() {
-        assertNull(OllamaTranslator.readJson("{\"items\":[{\"numb", 1)[0]);
+        assertNull(OllamaTranslator.readJson("{\"1", 1)[0]);
+        assertArrayEquals(new String[] {"Say \"hi\", 2: ok", null}, OllamaTranslator.readJson("{\"1\": \"Say \\\"hi\\\", 2: ok\", \"2\": \"Wai", 2));
     }
 }

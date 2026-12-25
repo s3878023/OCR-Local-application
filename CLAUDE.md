@@ -145,6 +145,10 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
 - Qwen can repeat itself without end on drawn-out sounds, which held up a whole comic for over 2 minutes. `OllamaTranslator` now
   shortens repeats, and limits the reply to the amount of text on the page. Keep those limits when changing the prompt.
 - `Reader.countSaved` counts earlier translations when a comic opens, using `Book.key` (no picture decoding).
+- Speed (2026-12-25): about 80% of the time is Qwen writing, at 16 word pieces per second. That is close to the M2's limit
+  (memory speed), so the way to be faster is to write less. The reply is now `{"1": "...", "2": "..."}`, and `Reader.readAhead`
+  reads the next page's text during a translation. The 14 test pages went from 125 s to 58 s, with equally good translations.
+  When timing, make sure the user's open app isn't translating: it shares the same Ollama.
 - The user asked for lighter testing: a few short tests per change, no long extra runs.
 
 ## Mac app (stage 6)
@@ -160,6 +164,7 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
 ## Version for other people (published 2026-12-25)
 - Website: https://s3878023.github.io/OCR-Local-application/. Release v1.0.0 holds the DMG. The repository must stay public,
   or the website and download stop working. Pushing to `main` updates the website.
+- The faster version (2026-12-26) is in the code and the user's own app, but the website still offers 1.0.0, by the user's choice.
 - For a new version: run `scripts/release.sh <version>`, then the user drags the DMG onto GitHub's new release page (it is
   too big for the browser tool, and `gh` isn't installed). Keep the file name `Comic-Translator.dmg`.
 - Not tested yet: a full 6.6 GB download, "Open Anyway" on another Mac, macOS 15 or later, 8 GB Macs.

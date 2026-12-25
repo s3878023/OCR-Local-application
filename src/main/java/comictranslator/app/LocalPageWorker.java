@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 
 /** Does the work on this computer with PaddleOCR and Ollama. The models load on first use, so the window opens quickly. */
 public final class LocalPageWorker implements PageWorker, ModelInstaller {
@@ -64,12 +63,15 @@ public final class LocalPageWorker implements PageWorker, ModelInstaller {
     }
 
     @Override
-    public PageText process(BufferedImage page, ReadingOrder order, Languages languages, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
+    public PageText read(BufferedImage page, ReadingOrder order, Languages languages) throws Exception {
         List<TextLine> lines = ocr().read(page);
         boolean columns = lines.stream().filter(TextLine::vertical).count() * 2 > lines.size();
-        var text = new PageText(BubbleGrouper.group(lines, order.resolve(columns, page.getWidth(), page.getHeight())).stream()
+        return new PageText(BubbleGrouper.group(lines, order.resolve(columns, page.getWidth(), page.getHeight())).stream()
                 .filter(b -> languages.from().matches(b.text())).map(b -> PageText.Item.of(b, languages.from())).toList());
-        onText.accept(text);
+    }
+
+    @Override
+    public PageText translate(PageText text, Languages languages, Map<String, String> glossary) throws Exception {
         if (text.items().isEmpty()) return text;
         server.ensureRunning(MODEL);
         return text.withEnglish(translator.translate(text.items().stream().map(PageText.Item::chinese).toList(), languages, glossary));

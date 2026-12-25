@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 public final class OllamaTranslator implements Translator {
     private static final Gson GSON = new Gson();
     private static final Pattern NUMBERED = Pattern.compile("^\\s*\\[?(\\d+)[\\].:]\\s*(.+)$");
+    private static final Pattern FINISHED = Pattern.compile("[{,]\\s*\"(\\d{1,4})\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*+\")");
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final URI address;
@@ -78,7 +79,7 @@ public final class OllamaTranslator implements Translator {
                 - Use the whole page as context, but translate each item separately and keep its number.
                 - Write what a character would really say. Keep the tone, jokes and emotion. Add nothing.
                 - Turn sound effects into short %s comic sound effects.
-                - Return exactly %d items, in %s only.""".formatted(languages.from(), languages.to(), languages.to(), count, languages.to())
+                - Answer in %s only, as one translation for each number from 1 to %d: {"1": "...", "2": "..."}""".formatted(languages.from(), languages.to(), languages.to(), languages.to(), count)
                 + (glossary.isEmpty() ? "" : "\n- Always use these names: " + names(glossary));
     }
 
@@ -96,11 +97,11 @@ public final class OllamaTranslator implements Translator {
         return String.join("; ", glossary.entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).toList());
     }
 
+    /** {"1": "...", "2": "..."}: writing is the slowest step, so the reply holds little besides the translations. */
     private static Object schema(int count, int maxLength) {
-        var item = Map.of("type", "object", "required", List.of("number", "translation"),
-                "properties", Map.of("number", Map.of("type", "integer"), "translation", Map.of("type", "string", "maxLength", maxLength)));
-        return Map.of("type", "object", "required", List.of("items"),
-                "properties", Map.of("items", Map.of("type", "array", "minItems", count, "maxItems", count, "items", item)));
+        var numbers = new java.util.LinkedHashMap<String, Object>(); // the model fills them in this order
+        for (int i = 1; i <= count; i++) numbers.put(String.valueOf(i), Map.of("type", "string", "maxLength", maxLength));
+        return Map.of("type", "object", "required", List.copyOf(numbers.keySet()), "properties", numbers);
     }
 
     private String ask(String prompt, Object format, int limit) throws IOException, InterruptedException {
@@ -119,14 +120,12 @@ public final class OllamaTranslator implements Translator {
     static String[] readJson(String reply, int count) {
         var result = new String[count];
         try {
-            for (var element : JsonParser.parseString(reply).getAsJsonObject().getAsJsonArray("items")) {
-                JsonObject item = element.getAsJsonObject();
-                put(result, item.get("number").getAsInt(), item.get("translation").getAsString());
-            }
-        } catch (JsonParseException | IllegalStateException | NullPointerException e) {
+            JsonObject items = JsonParser.parseString(reply).getAsJsonObject();
+            for (int i = 1; i <= count; i++) if (items.has(String.valueOf(i))) put(result, i, items.get(String.valueOf(i)).getAsString());
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             // A reply that was cut off: keep the finished items, the caller asks again for the rest.
-            int end = reply.lastIndexOf('}');
-            if (end > 0 && !reply.endsWith("}]}")) return readJson(reply.substring(0, end + 1) + "]}", count);
+            var finished = FINISHED.matcher(reply);
+            while (finished.find()) put(result, Integer.parseInt(finished.group(1)), JsonParser.parseString(finished.group(2)).getAsString());
         }
         return result;
     }

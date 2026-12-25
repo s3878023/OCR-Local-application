@@ -68,7 +68,7 @@ final class Reader extends BorderPane implements AutoCloseable {
 
     private final Store store;
     private final PageWorker worker;
-    private final ExecutorService loading = thread("loading"), thumbnails = thread("thumbnails"), working = thread("working");
+    private final ExecutorService loading = thread("loading"), thumbnails = thread("thumbnails"), working = thread("working"), reading = thread("reading");
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Comic Translator");
 
     private final PageView pageView = new PageView();
@@ -107,6 +107,7 @@ final class Reader extends BorderPane implements AutoCloseable {
     private int opening;
     /** The page on screen always goes first, so the rest of the comic waits while this is true. */
     private boolean pageWaiting, aheadRunning;
+    private Upcoming upcoming;
     private PageImage page;
     private PageText text;
 
@@ -540,18 +541,26 @@ final class Reader extends BorderPane implements AutoCloseable {
     private void continueAhead() {
         if (!ahead.isSelected() || book == null || pageWaiting || aheadRunning || textPanel.busyProperty().get()) return;
         Book from = book;
-        int number = java.util.stream.IntStream.range(0, from.size()).map(i -> (index + i) % from.size())
-                .filter(i -> !translated.getOrDefault(i, false) && !skipped.contains(i)).findFirst().orElse(-1);
-        if (number < 0) return;
+        int[] left = java.util.stream.IntStream.range(0, from.size()).map(i -> (index + i) % from.size())
+                .filter(i -> !translated.getOrDefault(i, false) && !skipped.contains(i)).limit(2).toArray();
+        if (left.length == 0) return;
+        int number = left[0];
         aheadRunning = true;
         var counts = translated;
         var chosen = languages;
         ReadingOrder wanted = order.getValue();
+        var now = upcoming != null && upcoming.matches(from, number, chosen, wanted) ? upcoming : readAhead(from, number, chosen, wanted);
+        // The text of the page after it is read during the translation, so the translator doesn't have to wait.
+        upcoming = left.length > 1 ? readAhead(from, left[1], chosen, wanted) : null;
         inBackground(working, () -> {
             if (from != book) return false;
-            var target = from.load(number);
-            String key = chosen.saveKey(target.key());
-            if (!store.hasPage(key)) store.savePage(key, worker.process(target.image(), wanted, chosen, store.glossary(chosen), original -> {}));
+            ReadPage page;
+            try {
+                page = now.result().get();
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw e.getCause() instanceof Exception cause ? cause : e;
+            }
+            if (page.text() != null && !store.hasPage(page.key())) store.savePage(page.key(), worker.translate(page.text(), chosen, store.glossary(chosen)));
             return true;
         }, done -> {
             aheadRunning = false;
@@ -567,6 +576,24 @@ final class Reader extends BorderPane implements AutoCloseable {
             showBookProgress();
             continueAhead();
         });
+    }
+
+    /** The text is null if the page was already saved. */
+    private record ReadPage(String key, PageText text) {}
+
+    private record Upcoming(Book book, int number, Languages languages, ReadingOrder order, java.util.concurrent.Future<ReadPage> result) {
+        boolean matches(Book book, int number, Languages languages, ReadingOrder order) {
+            return this.book == book && this.number == number && this.languages.equals(languages) && this.order == order;
+        }
+    }
+
+    private Upcoming readAhead(Book from, int number, Languages chosen, ReadingOrder wanted) {
+        return new Upcoming(from, number, chosen, wanted, reading.submit(() -> {
+            if (from != book) return new ReadPage("", null);
+            var target = from.load(number);
+            String key = chosen.saveKey(target.key());
+            return new ReadPage(key, store.hasPage(key) ? null : worker.read(target.image(), wanted, chosen));
+        }));
     }
 
     private void showBookProgress() {
@@ -852,6 +879,7 @@ final class Reader extends BorderPane implements AutoCloseable {
         visit++;
         thumbnails.shutdownNow();
         working.shutdownNow();
+        reading.shutdownNow();
         loading.shutdown();
         try { // let the last edit and page position reach the disk
             loading.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS);

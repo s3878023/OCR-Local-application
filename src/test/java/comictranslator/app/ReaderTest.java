@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.Consumer;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -33,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** Drives the real window, off screen, with a pretend text reader and translator. */
 class ReaderTest {
     @TempDir Path dir;
-    private final List<Integer> processed = new CopyOnWriteArrayList<>();
+    private final List<Integer> processed = new CopyOnWriteArrayList<>(), read = new CopyOnWriteArrayList<>();
     private volatile CountDownLatch gate = new CountDownLatch(0);
     private volatile IOException failure;
     private Path comic;
@@ -45,10 +44,15 @@ class ReaderTest {
     /** Pages are told apart by their width: 401 is page 1, 402 is page 2 and so on. */
     private final PageWorker worker = new PageWorker() {
         @Override
-        public PageText process(BufferedImage page, ReadingOrder order, Languages languages, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
-            processed.add(page.getWidth() - 400);
-            var text = new PageText(List.of(item(200, "右"), item(20, "左")));
-            onText.accept(text);
+        public PageText read(BufferedImage page, ReadingOrder order, Languages languages) {
+            int number = page.getWidth() - 400;
+            read.add(number);
+            return new PageText(List.of(item(200, "右", number), item(20, "左", number)));
+        }
+
+        @Override
+        public PageText translate(PageText text, Languages languages, Map<String, String> glossary) throws Exception {
+            processed.add((int) text.items().getFirst().height() - 40);
             gate.await();
             if (failure != null) throw failure;
             return text.withEnglish(languages.to() == Language.VIETNAMESE ? List.of("Phải", "Trái") : List.of("Right", "Left"));
@@ -68,8 +72,9 @@ class ReaderTest {
         public void close() {}
     };
 
-    private static PageText.Item item(double x, String chinese) {
-        return new PageText.Item(x, 50, 80, 40, false, chinese, "", false);
+    /** The height carries the page number, so the translation step can tell pages apart. */
+    private static PageText.Item item(double x, String chinese, int page) {
+        return new PageText.Item(x, 50, 80, 40 + page, false, chinese, "", false);
     }
 
     @BeforeEach
@@ -223,6 +228,7 @@ class ReaderTest {
         gate = new CountDownLatch(1);
         click("Translate whole comic");
         Fx.waitFor("page 2 started", () -> processed.contains(2));
+        Fx.waitFor("page 3 read during the translation of page 2", () -> read.contains(3));
         press(KeyCode.END); // jump to page 12 while page 2 is still being translated
         waitForText("Finishing another page first…");
         gate.countDown();
