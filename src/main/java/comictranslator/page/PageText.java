@@ -6,15 +6,18 @@ import java.util.List;
 
 /** Everything known about the text on one page. This is what gets saved. */
 public record PageText(List<Item> items) {
-    /** One speech bubble, caption or sound effect. English is empty until it has been translated. */
+    /**
+     * One speech bubble, caption or sound effect. "chinese" is the original text and "english" the translation, whatever the
+     * languages: the names are part of the saved data. The translation is empty until there is one.
+     */
     public record Item(double x, double y, double width, double height, boolean vertical, String chinese, String english, boolean edited) {
         public Rectangle2D area() {
             return new Rectangle2D.Double(x, y, width, height);
         }
 
-        public static Item of(Bubble bubble) {
+        public static Item of(Bubble bubble, Language language) {
             var a = bubble.area();
-            return new Item(a.getX(), a.getY(), a.getWidth(), a.getHeight(), bubble.vertical(), bubble.text(), "", false);
+            return new Item(a.getX(), a.getY(), a.getWidth(), a.getHeight(), bubble.vertical(), bubble.text(language), "", false);
         }
 
         public Item withEnglish(String text, boolean byHand) {

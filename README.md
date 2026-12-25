@@ -1,9 +1,10 @@
 # Comic Translator
 
-A Mac app that reads Chinese comics (Simplified and Traditional) and shows the English next to the original page. It
-runs entirely on your own computer with free tools: no accounts, no paid services, and your comics are never uploaded.
+A Mac app that reads comics and shows the translation next to the original page. It was made for Chinese (Simplified and
+Traditional) to English, and you can choose other languages too. It runs entirely on your own computer with free tools:
+no accounts, no paid services, and your comics are never uploaded.
 
-**Status: you can read and translate comics page by page. Whole-book translation and a normal Mac app come next.**
+**Status: you can read comics while the whole book is translated in the background. It opens like any other Mac app.**
 
 - [What you need](#what-you-need)
 - [Install it](#install-it)
@@ -58,7 +59,7 @@ depending on your internet. Keep the Mac awake. If it stops, run the same comman
 ./scripts/setup.sh
 ```
 
-It has finished when you see `3/3 Done`.
+It has finished when you see `Setup finished`.
 
 **5. Check that everything works.** The last lines should include `ALL CHECKS PASSED`.
 
@@ -68,11 +69,16 @@ It has finished when you see `3/3 Done`.
 
 ## Open the app
 
-In Finder, open the `OCR-Local-application` folder and double-click **Open Comic Translator.command**. A small Terminal
-window opens too; leave it open while you read.
+In Finder, open the `OCR-Local-application` folder and double-click **Comic Translator**.
 
-If macOS refuses to open the file, right-click it, choose **Open**, then **Open** again. You can also start the app from
-Terminal:
+Keep the app in this folder, because it uses the `tools`, `models` and `data` folders next to it. To open it quickly,
+drag it to the right side of the Dock (next to the Trash), or right-click it and choose **Make Alias**, then put the
+alias anywhere you like. You can move or rename the whole project folder.
+
+macOS may ask whether Comic Translator can access a folder such as Downloads. Choose **Allow** if your comics are there.
+
+If the app doesn't open, start it from Terminal instead, which also shows errors while it is being prepared. **Open Comic
+Translator.command** does the same thing:
 
 ```bash
 ~/OCR-Local-application/scripts/run.sh
@@ -81,24 +87,40 @@ Terminal:
 ## Use it
 
 Drop a comic on the window, or choose **Open file** or **Open folder**. JPG, PNG, WEBP, CBZ, ZIP, PDF and folders of
-images work. Each page is translated when you open it and saved, so it appears at once next time. The first page takes
-about 20 seconds because the models have to load.
+images work. The first page takes about 20 seconds because the models have to load.
+
+The page you're looking at is translated first. The app then carries on through the rest of the comic while you read,
+and the bottom of the window shows how many pages are done. Every page is saved, so it appears at once next time. If you
+close the app, it continues when you open the comic again.
 
 | To do this | Do this |
 |---|---|
 | Turn the page | Left and right arrow keys, or click a page on the left |
 | Move down the page | Down arrow or Space (Space at the bottom turns the page) |
 | Zoom | Cmd + and Cmd −, or hold Cmd and scroll. **W** fits the width, **P** fits the whole page |
-| Match a bubble to its English | Click its number or its card |
-| Show English on the bubbles | **Show English on page**, or press **E** |
+| Choose the languages | **Comic is in** and **Translate to**, at the top of the right panel. See below |
+| Match a bubble to its translation | Click its number or its card |
+| Show the translation on the bubbles | **Show translation on page**, or press **E** |
 | Correct a translation | Click its card, then **Edit** |
-| Fix misread Chinese | **Edit**, correct the Chinese, then **Translate again** |
+| Fix misread text | **Edit**, correct the original text, then **Translate again** |
 | Fix a wrong box | Click its card, then **Redraw box**, and drag around the text |
 | Add text that was missed | **Add missed text**, and drag around it |
+| Pause or continue the background translation | **Translate whole comic**. It's on by default, and uses more battery while it runs |
 | Start a page again | **Retry page** |
-| Fix the English for a name | **Glossary**. It applies to pages translated from then on |
+| Fix the translation of a name | **Glossary**. It applies to pages translated from then on |
 | Change the bubble order | **Order**. Automatic suits most comics |
 | Close the app | Cmd + Q. Everything is saved automatically |
+
+### Languages
+
+| | |
+|---|---|
+| **Comics it can read** | Chinese, Japanese, English, Spanish, French, German, Portuguese, Italian, Indonesian |
+| **Languages it can translate to** | English, Vietnamese, Chinese (Simplified or Traditional), Japanese, Korean, Thai, Indonesian, Spanish, French, German, Portuguese, Italian, Russian, Hindi |
+
+Nothing extra needs downloading. Each comic remembers its languages. When you change them, the comic is translated again,
+and the earlier translation stays saved, so you can switch back at any time. Each pair of languages has its own glossary.
+Chinese to English has been tested the most. Try a page or two before relying on another pair.
 
 CBR files aren't supported: convert them to CBZ, or unpack them and open the folder.
 
@@ -122,13 +144,15 @@ Or copy the whole project folder with an external drive or AirDrop. It contains 
 | Setup stops or says `FAILED` | Check your internet and free space, then run `./scripts/setup.sh` again |
 | `CHECKSUM MISMATCH` | The download was damaged. Run `./scripts/setup.sh` again |
 | `permission denied` when running a script | Run `chmod +x scripts/*.sh *.command` in the project folder, then try again |
+| "Comic Translator can't find its files" | Move the app back into the project folder, or run `./scripts/setup.sh` if the other folders are missing |
+| The app is missing or damaged | Run `./scripts/package.sh` to build it again (about 15 seconds) |
 | The app doesn't open | Run `./scripts/check.sh`, then look in `data/logs/app.log` |
 | "This page couldn't be translated" | Choose **Retry page**. If it keeps happening, look in `data/logs/ollama.log` |
 | The Mac becomes very slow | Close other large apps. The translation model needs about 7 GB of memory |
 
 ## Update or remove it
 
-**Update** to the newest version, from the project folder:
+**Update** to the newest version. Close the app first, then run this in the project folder:
 
 ```bash
 git pull && ./scripts/setup.sh
@@ -199,7 +223,7 @@ The code is here: https://github.com/s3878023/OCR-Local-application
    stops, find out why and run it again. It continues where it left off.
 6. Run ./scripts/check.sh. Everything has to pass. If something fails, show me the error, fix the cause and check
    again. Don't skip a check.
-7. Open "Open Comic Translator.command" and make sure the app window appears. Then show me how to open my first comic.
+7. Open "Comic Translator.app" in the project folder and make sure the app window appears. Then show me how to open my first comic.
 
 Rules:
 - Keep everything inside the project folder. Don't use Homebrew, don't install anything system-wide and don't change my

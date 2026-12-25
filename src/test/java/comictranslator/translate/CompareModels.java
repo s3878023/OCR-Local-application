@@ -31,17 +31,17 @@ final class CompareModels {
                         var lines = ocr.read(ImageIO.read(file.toFile()));
                         boolean columns = lines.stream().filter(TextLine::vertical).count() * 2 > lines.size();
                         var bubbles = BubbleGrouper.group(lines, columns ? ReadingOrder.RIGHT_TO_LEFT : ReadingOrder.LEFT_TO_RIGHT)
-                                .stream().filter(Bubble::hasChinese).toList();
+                                .stream().filter(b -> comictranslator.page.Language.CHINESE.matches(b.text())).toList();
                         if (!bubbles.isEmpty()) pages.add(new Page(file.toAbsolutePath(), bubbles, new ArrayList<>(), new ArrayList<>()));
                     }
                 }
         }
         for (String model : models) {
             var translator = new OllamaTranslator(URI.create(args[0]), model);
-            translator.translate(List.of("你好"), Map.of()); // load the model first, so timings are fair
+            translator.translate(List.of("你好"), comictranslator.page.Languages.DEFAULT, Map.of()); // load the model first, so timings are fair
             for (Page page : pages) {
                 long start = System.nanoTime();
-                page.english.add(translator.translate(page.bubbles.stream().map(Bubble::text).toList(), glossary));
+                page.english.add(translator.translate(page.bubbles.stream().map(Bubble::text).toList(), comictranslator.page.Languages.DEFAULT, glossary));
                 page.seconds.add((System.nanoTime() - start) / 1e9);
             }
         }

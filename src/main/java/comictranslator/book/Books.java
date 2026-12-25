@@ -98,6 +98,10 @@ public final class Books {
         }
     }
 
+    private static String keyOf(byte[] bytes) {
+        return HexFormat.of().formatHex(sha256().digest(bytes));
+    }
+
     private static PageImage decode(byte[] bytes, String name) throws IOException {
         try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(in);
@@ -106,7 +110,7 @@ public final class Books {
             try {
                 reader.setInput(in);
                 if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) throw new BookException("\"" + name + "\" is too large to open.");
-                return new PageImage(HexFormat.of().formatHex(sha256().digest(bytes)), opaque(reader.read(0)));
+                return new PageImage(keyOf(bytes), opaque(reader.read(0)));
             } finally {
                 reader.dispose();
             }
@@ -145,9 +149,18 @@ public final class Books {
         }
 
         @Override
+        public String key(int index) throws IOException {
+            return keyOf(read(index));
+        }
+
+        @Override
         public PageImage load(int index) throws IOException {
+            return decode(read(index), pageName(index));
+        }
+
+        private byte[] read(int index) throws IOException {
             try (var in = Files.newInputStream(files.get(index))) {
-                return decode(readLimited(in, pageName(index)), pageName(index));
+                return readLimited(in, pageName(index));
             } catch (java.nio.file.NoSuchFileException e) {
                 throw new BookException("\"" + pageName(index) + "\" was moved or deleted.", e);
             }
@@ -197,14 +210,21 @@ public final class Books {
         }
 
         @Override
+        public String key(int index) throws IOException {
+            return keyOf(read(index));
+        }
+
+        @Override
         public PageImage load(int index) throws IOException {
-            byte[] bytes;
+            return decode(read(index), pageName(index));
+        }
+
+        private byte[] read(int index) throws IOException {
             try (var in = zip.getInputStream(pages.get(index))) {
-                bytes = readLimited(in, pageName(index));
+                return readLimited(in, pageName(index));
             } catch (ZipException e) {
                 throw new BookException("\"" + pageName(index) + "\" is damaged, or the file is password-protected.", e);
             }
-            return decode(bytes, pageName(index));
         }
 
         @Override
@@ -252,6 +272,11 @@ public final class Books {
             return "Page " + (index + 1);
         }
 
+        @Override
+        public String key(int index) {
+            return key + "#" + index;
+        }
+
         /** PDFBox can draw only one page at a time. */
         @Override
         public synchronized PageImage load(int index) throws IOException {
@@ -260,7 +285,7 @@ public final class Books {
             float scale = Math.max(PDF_LONG_SIDE / Math.max(box.getWidth(), box.getHeight()), 1000 / box.getWidth());
             scale = (float) Math.min(scale, Math.sqrt(MAX_PIXELS / 4.0 / (box.getWidth() * box.getHeight())));
             try {
-                return new PageImage(key + "#" + index, new PDFRenderer(document).renderImage(index, scale, ImageType.RGB));
+                return new PageImage(key(index), new PDFRenderer(document).renderImage(index, scale, ImageType.RGB));
             } catch (IOException | RuntimeException e) {
                 throw new BookException("Page " + (index + 1) + " of \"" + title + "\" can't be shown.", e);
             }

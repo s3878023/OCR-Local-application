@@ -27,7 +27,7 @@ class OllamaTranslatorTest {
         });
         server.start();
         try {
-            return new OllamaTranslator(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), model).translate(bubbles, glossary);
+            return new OllamaTranslator(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), model).translate(bubbles, comictranslator.page.Languages.DEFAULT, glossary);
         } finally {
             server.stop(0);
         }
@@ -35,7 +35,7 @@ class OllamaTranslatorTest {
 
     @Test
     void keepsTheOrderEvenIfTheModelDoesNot() throws Exception {
-        var reply = "{\"items\":[{\"number\":2,\"english\":\"Run!\"},{\"number\":1,\"english\":\"Hi.\"}]}";
+        var reply = "{\"items\":[{\"number\":2,\"translation\":\"Run!\"},{\"number\":1,\"translation\":\"Hi.\"}]}";
         assertEquals(List.of("Hi.", "Run!"), translate("qwen", 200, List.of(reply), List.of("你好", "快跑"), Map.of()));
         assertEquals(1, requests.size());
     }
@@ -59,6 +59,15 @@ class OllamaTranslatorTest {
         requests.clear();
         assertEquals(List.of(), translate("qwen", 200, List.of("x"), List.of(), Map.of()));
         assertEquals(0, requests.size());
+    }
+
+    @Test
+    void stopsEndlessRepeats() throws Exception {
+        var reply = "{\"items\":[{\"number\":1,\"translation\":\"A" + "h".repeat(500) + "!\"},{\"number\":2,\"transl"; // cut off
+        assertEquals(List.of("Ahhh!", "Run!"), translate("qwen", 200, List.of(reply, "Run!"), List.of("啊".repeat(40), "快跑"), Map.of()));
+        assertFalse(requests.getFirst().contains("啊啊啊啊"));
+        assertTrue(requests.getFirst().contains("\"num_predict\":1"), "a short page gets a small limit");
+        assertEquals("Ha ha! 1000000 coins...", OllamaTranslator.tidy("Ha ha! 1000000 coins......."));
     }
 
     @Test

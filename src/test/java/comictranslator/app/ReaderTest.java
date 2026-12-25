@@ -2,6 +2,8 @@ package comictranslator.app;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import comictranslator.page.Language;
+import comictranslator.page.Languages;
 import comictranslator.page.PageText;
 import comictranslator.page.ReadingOrder;
 import comictranslator.store.Store;
@@ -18,7 +20,6 @@ import java.util.function.Consumer;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.KeyCode;
@@ -36,6 +37,7 @@ class ReaderTest {
     private volatile CountDownLatch gate = new CountDownLatch(0);
     private volatile IOException failure;
     private Path comic;
+    private boolean ahead;
     private Store store;
     private Reader reader;
     private Scene scene;
@@ -43,22 +45,22 @@ class ReaderTest {
     /** Pages are told apart by their width: 401 is page 1, 402 is page 2 and so on. */
     private final PageWorker worker = new PageWorker() {
         @Override
-        public PageText process(BufferedImage page, ReadingOrder order, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
+        public PageText process(BufferedImage page, ReadingOrder order, Languages languages, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
             processed.add(page.getWidth() - 400);
             var text = new PageText(List.of(item(200, "右"), item(20, "左")));
             onText.accept(text);
             gate.await();
             if (failure != null) throw failure;
-            return text.withEnglish(List.of("Right", "Left"));
+            return text.withEnglish(languages.to() == Language.VIETNAMESE ? List.of("Phải", "Trái") : List.of("Right", "Left"));
         }
 
         @Override
-        public PageText.Item processArea(BufferedImage page, Rectangle2D a, Map<String, String> glossary) {
+        public PageText.Item processArea(BufferedImage page, Rectangle2D a, Languages languages, Map<String, String> glossary) {
             return new PageText.Item(a.getX(), a.getY(), a.getWidth(), a.getHeight(), false, "新", "New", false);
         }
 
         @Override
-        public String translate(String chinese, Map<String, String> glossary) {
+        public String translate(String chinese, Languages languages, Map<String, String> glossary) {
             return "Again " + chinese;
         }
 
@@ -79,6 +81,7 @@ class ReaderTest {
 
     private void newWindow() throws Exception {
         store = new Store(dir.resolve("test.db"));
+        store.saveSetting("ahead", String.valueOf(ahead));
         Fx.run(() -> {
             reader = new Reader(store, worker);
             scene = new Scene(reader, 1300, 800);
@@ -111,8 +114,8 @@ class ReaderTest {
     private void click(String name) throws Exception {
         Fx.run(() -> {
             scene.snapshot(null);
-            reader.lookupAll(".button").stream().filter(n -> n instanceof Button b && b.getText().equals(name)).map(Button.class::cast)
-                    .findFirst().orElseThrow(() -> new AssertionError("No button " + name)).fire();
+            java.util.stream.Stream.concat(reader.lookupAll(".button").stream(), reader.lookupAll(".toggle-button").stream())
+                    .map(javafx.scene.control.ButtonBase.class::cast).filter(b -> name.equals(b.getText())).findFirst().orElseThrow(() -> new AssertionError("No button " + name)).fire();
         });
     }
 
@@ -214,8 +217,55 @@ class ReaderTest {
     }
 
     @Test
+    void translatesTheWholeComicStartingFromThePageBeingRead() throws Exception {
+        Files.writeString(comic.resolve("5.png"), "damaged");
+        waitForText("Translated and saved");
+        gate = new CountDownLatch(1);
+        click("Translate whole comic");
+        Fx.waitFor("page 2 started", () -> processed.contains(2));
+        press(KeyCode.END); // jump to page 12 while page 2 is still being translated
+        waitForText("Finishing another page first…");
+        gate.countDown();
+        waitForText("11 of 12 pages translated");
+        assertEquals(List.of(1, 2, 12, 3, 4, 6, 7, 8, 9, 10, 11), processed);
+    }
+
+    @Test
+    void stopsWhenSwitchedOff() throws Exception {
+        waitForText("Translated and saved");
+        gate = new CountDownLatch(1);
+        click("Translate whole comic");
+        Fx.waitFor("page 2 started", () -> processed.contains(2));
+        click("Translate whole comic");
+        gate.countDown();
+        waitForText("2 of 12 pages translated");
+        assertEquals(List.of(1, 2), processed);
+    }
+
+    @Test
+    void eachLanguageIsKeptAndRemembered() throws Exception {
+        waitForText("Translated and saved");
+        chooseReadingLanguage(Language.VIETNAMESE);
+        waitForText("Trái");
+        waitForText("1 of 12 pages translated");
+        Fx.run(reader::close);
+        newWindow();
+        waitForText("Translated earlier");
+        assertTrue(Fx.get(() -> shows("Trái")), "the comic should reopen in the last language");
+        chooseReadingLanguage(Language.ENGLISH);
+        waitForText("Left");
+        waitForText("Translated earlier");
+        assertEquals(List.of(1, 1), processed);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void chooseReadingLanguage(Language language) throws Exception {
+        Fx.run(() -> ((javafx.scene.control.ComboBox<Language>) reader.lookup("#reading-language")).setValue(language));
+    }
+
+    @Test
     void glossaryIgnoresUnfinishedRows() throws Exception {
         var entries = new java.util.LinkedHashMap<>(Map.of("萝卜头", "Carrot", "半", ""));
-        assertEquals(Map.of("萝卜头", "Carrot"), Fx.get(() -> new GlossaryDialog(entries).result()));
+        assertEquals(Map.of("萝卜头", "Carrot"), Fx.get(() -> new GlossaryDialog(entries, Languages.DEFAULT).result()));
     }
 }

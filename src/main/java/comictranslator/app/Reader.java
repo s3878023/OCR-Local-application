@@ -3,6 +3,8 @@ package comictranslator.app;
 import comictranslator.book.Book;
 import comictranslator.book.Books;
 import comictranslator.book.PageImage;
+import comictranslator.page.Language;
+import comictranslator.page.Languages;
 import comictranslator.page.PageText;
 import comictranslator.page.ReadingOrder;
 import comictranslator.store.Store;
@@ -47,6 +49,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -73,12 +76,21 @@ final class Reader extends BorderPane implements AutoCloseable {
     private final ListView<Integer> pageList = new ListView<>();
     private final Map<Integer, Image> smallPages = new HashMap<>();
     private final Set<Integer> requested = new HashSet<>();
-    private final Map<Integer, Boolean> translated = new HashMap<>();
+    /** Replaced when another comic or language is chosen, so late results for the old one aren't counted. */
+    private Map<Integer, Boolean> translated = new HashMap<>();
+    private Languages languages = Languages.DEFAULT;
+    private final ComboBox<Language> comicLanguage = new ComboBox<>(), readingLanguage = new ComboBox<>();
+    private boolean settingLanguages;
     private final ComboBox<ReadingOrder> order = new ComboBox<>();
     private final Label position = new Label(), zoomLabel = new Label(), status = new Label(), errorText = new Label();
     private final HBox errorBar = new HBox(12);
     private final ProgressBar progress = new ProgressBar();
-    private final ToggleButton overlay = new ToggleButton("Show English on page"), dark = new ToggleButton("Dark mode");
+    private final ToggleButton overlay = new ToggleButton("Show translation on page"), dark = new ToggleButton("Dark mode"),
+            ahead = new ToggleButton("Translate whole comic");
+    private final Label bookStatus = new Label();
+    private final ProgressBar bookProgress = new ProgressBar(0);
+    /** Pages that can't be opened, so translating the whole comic doesn't get stuck on them. */
+    private final Set<Integer> skipped = new HashSet<>();
     private final Button previous = button("◀", "Previous page (left arrow)", () -> show(this.index - 1));
     private final Button next = button("▶", "Next page (right arrow)", () -> show(this.index + 1));
     private final Button retry = button("Retry page", "Read and translate this page again", this::retry);
@@ -92,6 +104,8 @@ final class Reader extends BorderPane implements AutoCloseable {
     /** Also read by background threads, to skip work nobody is waiting for. */
     private volatile int visit;
     private int opening;
+    /** The page on screen always goes first, so the rest of the comic waits while this is true. */
+    private boolean pageWaiting, aheadRunning;
     private PageImage page;
     private PageText text;
 
@@ -100,7 +114,7 @@ final class Reader extends BorderPane implements AutoCloseable {
         this.worker = worker;
         getStyleClass().add("reader");
         getStylesheets().add(Reader.class.getResource("/comictranslator/reader.css").toExternalForm());
-        textPanel = new TextPanel(new EditActions());
+        textPanel = new TextPanel(new EditActions(), languageBar());
         pageView.selectedProperty().bindBidirectional(textPanel.selectedProperty());
         pageView.hoveredProperty().bindBidirectional(textPanel.hoveredProperty());
         pageView.selectedProperty().addListener((o, a, b) -> pageView.scrollTo(b.intValue()));
@@ -127,7 +141,7 @@ final class Reader extends BorderPane implements AutoCloseable {
     // ---- Layout ----
 
     private ToolBar toolbar() {
-        overlay.setTooltip(new Tooltip("Put the English over the original bubbles (E)"));
+        overlay.setTooltip(new Tooltip("Put the translation over the original bubbles (E)"));
         overlay.selectedProperty().bindBidirectional(pageView.overlayShownProperty());
         overlay.setOnAction(e -> remember("overlay", overlay.isSelected()));
         dark.setOnAction(e -> {
@@ -144,14 +158,73 @@ final class Reader extends BorderPane implements AutoCloseable {
         position.setAlignment(Pos.CENTER);
         zoomLabel.setMinWidth(46);
         zoomLabel.setAlignment(Pos.CENTER);
-        for (var c : List.of(overlay, dark, order)) c.setFocusTraversable(false);
+        ahead.setTooltip(new Tooltip("Keep translating the rest of the comic while you read"));
+        ahead.setOnAction(e -> {
+            remember("ahead", ahead.isSelected());
+            showBookProgress();
+            continueAhead();
+        });
+        for (var c : List.of(overlay, dark, order, ahead)) c.setFocusTraversable(false);
         return new ToolBar(button("Open file", "Open images, CBZ, ZIP or PDF (Cmd O)", this::chooseFile),
                 button("Open folder", "Open a folder of images", this::chooseFolder), line(),
                 previous, position, next, line(),
                 button("−", "Zoom out (Cmd −)", () -> pageView.zoomBy(1 / 1.2)), zoomLabel, button("+", "Zoom in (Cmd +)", () -> pageView.zoomBy(1.2)),
                 button("Fit width", "Fit the page's width (W)", () -> pageView.setFit(PageView.Fit.WIDTH)),
                 button("Fit page", "Show the whole page (P)", () -> pageView.setFit(PageView.Fit.PAGE)), line(),
-                overlay, new Label("Order"), order, retry, button("Glossary", "Fixed English for character names", this::editGlossary), dark);
+                overlay, new Label("Order"), order, ahead, retry, button("Glossary", "Fixed translations of character names", this::editGlossary), dark);
+    }
+
+    private GridPane languageBar() {
+        comicLanguage.getItems().setAll(Language.READABLE);
+        readingLanguage.getItems().setAll(Language.WRITABLE);
+        comicLanguage.setId("comic-language");
+        readingLanguage.setId("reading-language");
+        comicLanguage.setTooltip(new Tooltip("The language this comic is written in"));
+        readingLanguage.setTooltip(new Tooltip("The language you want to read"));
+        var bar = new GridPane();
+        bar.addRow(0, new Label("Comic is in"), comicLanguage);
+        bar.addRow(1, new Label("Translate to"), readingLanguage);
+        for (var box : List.of(comicLanguage, readingLanguage)) {
+            box.setMaxWidth(Double.MAX_VALUE);
+            box.setFocusTraversable(false);
+            box.setOnAction(e -> chooseLanguages());
+            GridPane.setHgrow(box, Priority.ALWAYS);
+        }
+        return bar;
+    }
+
+    private void showLanguages(Languages chosen) {
+        languages = chosen;
+        settingLanguages = true;
+        comicLanguage.setValue(chosen.from());
+        readingLanguage.setValue(chosen.to());
+        settingLanguages = false;
+        textPanel.setLanguages(chosen);
+    }
+
+    /** Shows the same page in the newly chosen languages. Translations in the other languages stay saved. */
+    private void chooseLanguages() {
+        if (settingLanguages || book == null) return;
+        var chosen = new Languages(comicLanguage.getValue(), readingLanguage.getValue());
+        if (chosen.equals(languages)) return;
+        if (chosen.from() == chosen.to()) {
+            if (chosen.from() == languages.from()) {
+                showLanguages(languages);
+                showError("This comic is already in " + chosen.to() + ". If it isn't, change \"Comic is in\" first.");
+                return;
+            }
+            chosen = new Languages(chosen.from(), chosen.from() == Language.ENGLISH ? Language.VIETNAMESE : Language.ENGLISH);
+        }
+        showLanguages(chosen);
+        remember("languages", chosen.code());
+        remember("languages:" + bookPath, chosen.code());
+        translated = new HashMap<>();
+        pageList.refresh();
+        showBookProgress();
+        countSaved(book);
+        int current = index;
+        index = -1;
+        show(current);
     }
 
     private HBox errorBar() {
@@ -170,7 +243,7 @@ final class Reader extends BorderPane implements AutoCloseable {
         progress.setVisible(false);
         var space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        var bar = new HBox(12, status, space, progress);
+        var bar = new HBox(12, status, progress, space, bookStatus, bookProgress);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("status-bar");
         return bar;
@@ -222,18 +295,20 @@ final class Reader extends BorderPane implements AutoCloseable {
     private void loadThumbnail(int number, PageCell cell) {
         if (!requested.add(number)) return;
         Book from = book;
+        var counts = translated;
+        var chosen = languages;
         inBackground(thumbnails, () -> {
             // Skip pages already scrolled past, so a long book doesn't build up a queue.
             if (from != book || !Integer.valueOf(number).equals(cell.getItem())) return null;
             var loaded = from.load(number);
-            return Map.entry(FxImages.thumbnail(loaded.image(), THUMBNAIL_WIDTH, 180), store.hasPage(loaded.key()));
+            return Map.entry(FxImages.thumbnail(loaded.image(), THUMBNAIL_WIDTH, 180), store.hasPage(chosen.saveKey(loaded.key())));
         }, result -> {
             if (from != book) return;
             requested.remove(number);
             if (result == null) return;
             smallPages.put(number, result.getKey());
-            translated.merge(number, result.getValue(), (a, b) -> a || b);
-            pageList.refresh();
+            if (result.getValue()) markTranslated(counts, number);
+            else pageList.refresh();
         }, error -> {
             if (from == book) smallPages.put(number, null); // the page itself explains the problem when opened
         });
@@ -269,30 +344,57 @@ final class Reader extends BorderPane implements AutoCloseable {
         status.setText("Opening…");
         inBackground(loading, () -> {
             Book opened = Books.open(paths);
-            int saved = Integer.parseInt(store.setting("position:" + paths.getFirst().toAbsolutePath(), "0"));
-            return Map.entry(opened, Math.clamp(saved, 0, opened.size() - 1));
+            Path path = paths.getFirst().toAbsolutePath();
+            String saved = store.setting("position:" + path, "");
+            // Comics read before other languages existed were Chinese to English. A new comic starts with the last choice.
+            String chosen = store.setting("languages:" + path, saved.isEmpty() ? store.setting("languages", "") : "");
+            return new Opened(opened, saved.isEmpty() ? 0 : Math.clamp(Integer.parseInt(saved), 0, opened.size() - 1), Languages.parse(chosen));
         }, result -> {
             if (number != opening) {
-                closeQuietly(result.getKey());
+                closeQuietly(result.book);
                 return;
             }
             Book old = book;
-            book = result.getKey();
+            book = result.book;
             bookPath = paths.getFirst().toAbsolutePath();
             if (old != null) loading.execute(() -> closeQuietly(old));
             remember("folder", bookPath.getParent().toString());
             title.set(book.title() + " – Comic Translator");
             smallPages.clear();
             requested.clear();
-            translated.clear();
+            translated = new HashMap<>();
+            showLanguages(result.languages);
+            remember("languages:" + bookPath, languages.code());
+            skipped.clear();
             index = -1;
             pageList.getItems().setAll(java.util.stream.IntStream.range(0, book.size()).boxed().toList());
             showControls(true);
-            show(result.getValue());
+            showBookProgress();
+            countSaved(book);
+            show(result.position);
         }, error -> {
             status.setText("");
             showError(message(error));
         });
+    }
+
+    private record Opened(Book book, int position, Languages languages) {}
+
+    /** Finds the pages translated earlier, so the count is right from the start. */
+    private void countSaved(Book from) {
+        var counts = translated;
+        var chosen = languages;
+        inBackground(thumbnails, () -> {
+            var saved = new java.util.ArrayList<Integer>();
+            for (int i = 0; i < from.size() && from == book; i++) {
+                try {
+                    if (store.hasPage(chosen.saveKey(from.key(i)))) saved.add(i);
+                } catch (java.io.IOException e) {
+                    // A damaged page. It is explained when the reader opens it.
+                }
+            }
+            return saved;
+        }, saved -> saved.forEach(i -> markTranslated(counts, i)), error -> {});
     }
 
     private void acceptDrops() {
@@ -319,6 +421,7 @@ final class Reader extends BorderPane implements AutoCloseable {
         Book from = book;
         page = null;
         text = null;
+        pageWaiting = true;
         settle.stop();
         setWorking(null);
         showError(null);
@@ -331,10 +434,12 @@ final class Reader extends BorderPane implements AutoCloseable {
         textPanel.setText(null, "Opening the page…");
         remember("position:" + bookPath, number);
 
+        var counts = translated;
+        var chosen = languages;
         inBackground(loading, () -> {
             if (thisVisit != visit) return null;
             var loaded = from.load(number);
-            return new Loaded(loaded, FxImages.toFx(loaded.image()), store.page(loaded.key()));
+            return new Loaded(loaded, FxImages.toFx(loaded.image()), store.page(chosen.saveKey(loaded.key())));
         }, loaded -> {
             if (thisVisit != visit || loaded == null) return;
             page = loaded.page;
@@ -342,11 +447,13 @@ final class Reader extends BorderPane implements AutoCloseable {
             retry.setDisable(false);
             if (loaded.saved.isPresent()) {
                 display(loaded.saved.get(), "Translated earlier");
-                markTranslated(from, number);
+                markTranslated(counts, number);
+                pageWaiting = false;
+                continueAhead();
             } else {
                 textPanel.setText(null, "Getting ready to translate…");
                 // Wait a moment, so pages that are only flicked past aren't translated.
-                settle.setOnFinished(e -> process());
+                settle.setOnFinished(e -> process(false));
                 settle.playFromStart();
             }
         }, error -> {
@@ -354,37 +461,47 @@ final class Reader extends BorderPane implements AutoCloseable {
             pageView.setPage(null);
             textPanel.setText(null, "This page can't be shown.");
             showError(message(error));
+            skipped.add(number);
+            pageWaiting = false;
+            continueAhead();
         });
     }
 
     private record Loaded(PageImage page, Image image, Optional<PageText> saved) {}
 
     /** Reads and translates the page on screen. The result is saved even if the reader has moved on. */
-    private void process() {
+    private void process(boolean again) {
         if (page == null) return;
         int thisVisit = visit, number = index;
-        Book from = book;
+        var counts = translated;
+        var chosen = languages;
         PageImage target = page;
         ReadingOrder wanted = order.getValue();
         retry.setDisable(true);
-        setWorking("Reading the text…");
+        pageWaiting = true;
+        setWorking(aheadRunning ? "Finishing another page first…" : "Reading the text…");
         textPanel.setText(null, "Reading the text…");
         inBackground(working, () -> {
             if (thisVisit != visit) return null;
-            var result = worker.process(target.image(), wanted, store.glossary(), chinese -> Platform.runLater(() -> {
+            // It may have been translated in the background since it was opened.
+            var saved = store.page(chosen.saveKey(target.key()));
+            if (!again && saved.isPresent()) return saved.get();
+            var result = worker.process(target.image(), wanted, chosen, store.glossary(chosen), chinese -> Platform.runLater(() -> {
                 if (thisVisit != visit || chinese.items().isEmpty()) return;
                 display(chinese, null);
                 setWorking("Translating… The first page takes a little longer.");
             }));
-            store.savePage(target.key(), result);
+            store.savePage(chosen.saveKey(target.key()), result);
             return result;
         }, result -> {
             if (result == null) return;
-            markTranslated(from, number);
+            markTranslated(counts, number);
             if (thisVisit != visit) return;
             setWorking(null);
             retry.setDisable(false);
             display(result, "Translated and saved");
+            pageWaiting = false;
+            continueAhead();
         }, error -> {
             if (thisVisit != visit) return;
             setWorking(null);
@@ -403,20 +520,66 @@ final class Reader extends BorderPane implements AutoCloseable {
         text = null;
         pageView.setText(new PageText(List.of()), page.image());
         settle.stop();
-        process();
+        process(true);
+    }
+
+    // ---- The rest of the comic ----
+
+    /** Translates one more page in the background, then calls itself again. Continues from the page being read. */
+    private void continueAhead() {
+        if (!ahead.isSelected() || book == null || pageWaiting || aheadRunning || textPanel.busyProperty().get()) return;
+        Book from = book;
+        int number = java.util.stream.IntStream.range(0, from.size()).map(i -> (index + i) % from.size())
+                .filter(i -> !translated.getOrDefault(i, false) && !skipped.contains(i)).findFirst().orElse(-1);
+        if (number < 0) return;
+        aheadRunning = true;
+        var counts = translated;
+        var chosen = languages;
+        ReadingOrder wanted = order.getValue();
+        inBackground(working, () -> {
+            if (from != book) return false;
+            var target = from.load(number);
+            String key = chosen.saveKey(target.key());
+            if (!store.hasPage(key)) store.savePage(key, worker.process(target.image(), wanted, chosen, store.glossary(chosen), original -> {}));
+            return true;
+        }, done -> {
+            aheadRunning = false;
+            if (done) markTranslated(counts, number);
+            continueAhead();
+        }, error -> {
+            aheadRunning = false;
+            if (from == book && error instanceof comictranslator.book.BookException) skipped.add(number);
+            else if (from == book) {
+                ahead.setSelected(false);
+                showError("Translating the whole comic stopped at page " + (number + 1) + ". " + message(error) + " Choose Translate whole comic to continue.");
+            }
+            showBookProgress();
+            continueAhead();
+        });
+    }
+
+    private void showBookProgress() {
+        long done = translated.values().stream().filter(t -> t).count();
+        boolean shown = book != null && book.size() > 1;
+        bookStatus.setVisible(shown);
+        bookProgress.setVisible(shown && ahead.isSelected() && done < book.size());
+        if (!shown) return;
+        bookProgress.setProgress((double) done / book.size());
+        bookStatus.setText(done == book.size() ? "Whole comic translated" : done + " of " + book.size() + " pages translated");
     }
 
     private void display(PageText newText, String message) {
         text = newText.sorted(order.getValue(), page.image().getWidth(), page.image().getHeight());
         pageView.setText(text, page.image());
-        textPanel.setText(text, "No Chinese text was found on this page. If some was missed, choose Add missed text and draw a box around it.");
+        textPanel.setText(text, "No " + languages.from() + " text was found on this page. If some was missed, choose Add missed text and draw a box around it.");
         if (message != null) status.setText(message);
     }
 
-    private void markTranslated(Book from, int number) {
-        if (from != book) return;
+    private void markTranslated(Map<Integer, Boolean> counts, int number) {
+        if (counts != translated) return;
         translated.put(number, true);
         pageList.refresh();
+        showBookProgress();
     }
 
     /** Null means nothing is going on. */
@@ -443,7 +606,8 @@ final class Reader extends BorderPane implements AutoCloseable {
         public void translateAgain(int i, String chinese) {
             if (chinese.isEmpty()) return;
             var item = text.items().get(i).withChinese(chinese);
-            editInBackground(i, "Translating…", glossary -> item.withEnglish(worker.translate(chinese, glossary), false));
+            var chosen = languages;
+            editInBackground(i, "Translating…", glossary -> item.withEnglish(worker.translate(chinese, chosen, glossary), false));
         }
 
         @Override
@@ -459,7 +623,8 @@ final class Reader extends BorderPane implements AutoCloseable {
         private void draw(int i) {
             status.setText("Drag a box around the text. Press Esc to cancel.");
             var image = page.image();
-            pageView.startDrawing(area -> editInBackground(i, "Reading the box…", glossary -> worker.processArea(image, area, glossary)));
+            var chosen = languages;
+            pageView.startDrawing(area -> editInBackground(i, "Reading the box…", glossary -> worker.processArea(image, area, chosen, glossary)));
         }
     }
 
@@ -470,12 +635,13 @@ final class Reader extends BorderPane implements AutoCloseable {
     private void editInBackground(int i, String message, Edit edit) {
         int thisVisit = visit;
         PageText before = text;
-        String key = page.key();
+        String key = languages.saveKey(page.key());
         showError(null);
         setWorking(message);
         display(before, null);
+        var chosen = languages;
         inBackground(working, () -> {
-            var item = edit.run(store.glossary());
+            var item = edit.run(store.glossary(chosen));
             store.savePage(key, before.with(i, item));
             return item;
         }, item -> {
@@ -484,17 +650,19 @@ final class Reader extends BorderPane implements AutoCloseable {
             PageText after = before.with(i, item);
             display(after, "Saved");
             pageView.selectedProperty().set(text.items().indexOf(item));
-            if (item.chinese().isBlank()) showError("No text could be read in that box. Try drawing it closer to the text, or choose Edit and type the English yourself.");
+            continueAhead();
+            if (item.chinese().isBlank()) showError("No text could be read in that box. Try drawing it closer to the text, or choose Edit and type the translation yourself.");
         }, error -> {
             if (thisVisit != visit) return;
             setWorking(null);
             display(before, "");
             showError(message(error));
+            continueAhead();
         });
     }
 
     private void change(PageText newText, int select, String message) {
-        String key = page.key();
+        String key = languages.saveKey(page.key());
         PageText.Item item = select < 0 ? null : newText.items().get(select);
         display(newText, message);
         if (item != null) pageView.selectedProperty().set(text.items().indexOf(item));
@@ -508,12 +676,12 @@ final class Reader extends BorderPane implements AutoCloseable {
 
     private void editGlossary() {
         try {
-            var dialog = new GlossaryDialog(store.glossary());
+            var dialog = new GlossaryDialog(store.glossary(languages), languages);
             dialog.initOwner(getScene().getWindow());
             dialog.getDialogPane().getStylesheets().setAll(getStylesheets());
             dialog.getDialogPane().getStyleClass().setAll(getStyleClass());
             var result = dialog.showAndWait();
-            if (result.isPresent()) store.saveGlossary(result.get());
+            if (result.isPresent()) store.saveGlossary(languages, result.get());
         } catch (Exception e) {
             showError("The glossary couldn't be saved. " + message(e));
         }
@@ -603,6 +771,7 @@ final class Reader extends BorderPane implements AutoCloseable {
     private void loadSettings() {
         order.setValue(ReadingOrder.valueOf(setting("order", ReadingOrder.AUTOMATIC.name())));
         overlay.setSelected(Boolean.parseBoolean(setting("overlay", "false")));
+        ahead.setSelected(Boolean.parseBoolean(setting("ahead", "true")));
         dark.setSelected(Boolean.parseBoolean(setting("dark", "false")));
         setDark(dark.isSelected());
     }

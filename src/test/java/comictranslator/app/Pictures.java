@@ -17,7 +17,7 @@ final class Pictures {
         Path out = Path.of(args[0]), db = Path.of("data/tmp/pictures.db");
         for (String end : List.of("", "-wal", "-shm")) Files.deleteIfExists(Path.of(db + end));
         var store = new Store(db);
-        store.saveGlossary(Map.of("萝卜头", "Carrot", "科魔那", "Komona"));
+        store.saveGlossary(comictranslator.page.Languages.DEFAULT, Map.of("萝卜头", "Carrot", "科魔那", "Komona"));
         var pepper = Path.of("data/test-pages/pepper-carrot");
         store.saveSetting("position:" + pepper.toAbsolutePath(), "6");
         Reader[] reader = new Reader[1];
@@ -40,7 +40,7 @@ final class Pictures {
         Thread.sleep(1500); // thumbnails
         picture(scene[0], out, "2-reading");
         Fx.run(() -> {
-            toggle(reader[0], "Show English on page");
+            toggle(reader[0], "Show translation on page");
             toggle(reader[0], "Dark mode");
             ((PageView) reader[0].lookup(".page-view")).setFit(PageView.Fit.PAGE);
         });

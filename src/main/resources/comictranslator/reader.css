@@ -26,6 +26,7 @@
 
 .text-panel { -fx-background-color: -paper; }
 .panel-header { -fx-padding: 10 12 6 12; }
+.language-bar { -fx-padding: 10 12 8 12; -fx-hgap: 8; -fx-vgap: 6; -fx-border-color: transparent transparent -line transparent; }
 .panel-title { -fx-font-size: 15px; -fx-font-weight: bold; }
 .cards { -fx-padding: 4 12 16 12; }
 .card { -fx-background-color: -surface; -fx-background-radius: 8; -fx-border-color: -line; -fx-border-radius: 8; -fx-padding: 10; -fx-cursor: hand; }

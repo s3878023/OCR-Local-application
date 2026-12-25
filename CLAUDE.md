@@ -78,9 +78,10 @@ usage steps.
   of bubble dialogue found, one character read as a variant form; 8 of 11 sound effects found.
   Not yet tested: real pages with vertical or Traditional text.
 - [x] Stage 3: translation models compared. The user chose Qwen 3.5; TranslateGemma stays installed
-- [ ] Stage 4: reading view built, 35 tests pass. Waiting for the user's feedback
-- [ ] Stage 5: batch processing
-- [ ] Stage 6: packaging
+- [x] Stage 4: reading view built. The user said it is fine for now
+- [x] Stage 5: whole comic translated in the background while reading; 41 tests pass. The user tried it on a 41-page comic
+  and said it looks good
+- [ ] Stage 6: `Comic Translator.app` built and opened with the real models. Waiting for the user's feedback
 
 ## Installed setup (approved and installed 2026-12-25)
 - Temurin JDK 21.0.13.1+2 (aarch64) and Maven 3.9.16, kept in `tools/` (no password; the existing Java 17 is untouched)
@@ -137,4 +138,40 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
   `Pictures` (test code) opens the real app and saves pictures in `data/test-pages/results/window`. Look at them after
   visual changes.
 - Window text colours in `reader.css` override `setTextFill`; use `setStyle` for exceptions.
-- For stage 5: translate the whole book with progress and cancel, and translate the next page ahead while reading.
+- Whole comic (stage 5): `Reader.continueAhead` translates one page at a time on the same `working` thread. The page on
+  screen goes first (`pageWaiting`), then the pages after it, then back to the start. The "Translate whole comic" button
+  (setting `ahead`, on by default) pauses it after the current page. Pages that can't be opened are skipped.
+- Qwen can repeat itself without end on drawn-out sounds, which held up a whole comic for over 2 minutes. `OllamaTranslator` now
+  shortens repeats, and limits the reply to the amount of text on the page. Keep those limits when changing the prompt.
+- `Reader.countSaved` counts earlier translations when a comic opens, using `Book.key` (no picture decoding).
+- The user asked for lighter testing: a few short tests per change, no long extra runs.
+
+## Mac app (stage 6)
+- `scripts/package.sh` (about 15 s, also the last step of `setup.sh`) builds `Comic Translator.app` with jpackage, in the
+  project folder and git-ignored. Run it again after code changes. It has its own Java but uses `tools/`, `models/` and
+  `data/` next to it, found from the app's own location, so the project folder can be moved.
+- macOS keeps caches, settings and window positions in `~/Library` for every app with an identifier. The starter
+  `Contents/MacOS/start` sets `CFFIXED_USER_HOME` and `HOME` to `data/home` to stop that. The Open window's
+  settings still go to `~/Library/Preferences/comictranslator.app.plist`, so `Main` removes that file when the app closes.
+- The app is signed only for local use. It isn't notarised, so share the project, not the app.
+- Icon: `src/main/icon/icon.icns`. Java errors go to `data/logs/app.log`.
+
+## Language packs (step 1 built, steps 2 and 3 proposed)
+The user wants people to be able to download whichever language they want from inside the app.
+- Qwen already covers the languages, so a pack is only a small text-reading model (8 to 13 MB, PaddlePaddle on Hugging
+  Face, Apache-2.0) plus settings. PP-OCRv6, already installed, knows Chinese, Japanese and most Latin alphabets, but
+  not Korean, Russian, Thai, Arabic, Hindi or full Vietnamese.
+- Packs are data from a fixed list in the app (name, files, size, SHA-256, reading order, how lines join), never code
+  and never from an address the user types. Show size and source, and download only after a click. Files go in
+  `models/languages/`. Installed packs work offline and can be removed.
+- Step 1 is **built** (requested 2026-12-25): "Comic is in" and "Translate to" menus above the translations, with no downloads.
+  `page/Language` lists what can be read and written, `Languages` is a pair. Each comic remembers its pair
+  (setting `languages:<path>`). Saved pages of other pairs have `|ja>vi` after the key; Chinese to English keeps the plain
+  key. The `name` table holds one glossary per pair (the old `glossary` table is moved into it).
+  `chinese`/`english` in `PageText.Item` mean original/translation, because the names are part of the saved data.
+  Tried with the real models: Japanese and French to English, English and Chinese to Vietnamese. Real comic pages in
+  languages other than Chinese are untested.
+- Step 2: Languages window (download with progress, cancel, checksum, remove), with Korean as the first pack.
+- Step 3: more packs, each tested on sample pages before it is listed. Arabic last: right-to-left lettering.
+- Reading Vietnamese comics has no suitable official model yet: PP-OCRv6 and the `latin` pack both lack most accented
+  Vietnamese letters (checked). Translating into Vietnamese doesn't need one.

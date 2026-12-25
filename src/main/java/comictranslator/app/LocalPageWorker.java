@@ -4,6 +4,7 @@ import comictranslator.ocr.PaddleOcr;
 import comictranslator.ocr.TextLine;
 import comictranslator.page.Bubble;
 import comictranslator.page.BubbleGrouper;
+import comictranslator.page.Languages;
 import comictranslator.page.PageText;
 import comictranslator.page.ReadingOrder;
 import comictranslator.translate.OllamaServer;
@@ -40,19 +41,19 @@ public final class LocalPageWorker implements PageWorker {
     }
 
     @Override
-    public PageText process(BufferedImage page, ReadingOrder order, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
+    public PageText process(BufferedImage page, ReadingOrder order, Languages languages, Map<String, String> glossary, Consumer<PageText> onText) throws Exception {
         List<TextLine> lines = ocr().read(page);
         boolean columns = lines.stream().filter(TextLine::vertical).count() * 2 > lines.size();
         var text = new PageText(BubbleGrouper.group(lines, order.resolve(columns, page.getWidth(), page.getHeight())).stream()
-                .filter(Bubble::hasChinese).map(PageText.Item::of).toList());
+                .filter(b -> languages.from().matches(b.text())).map(b -> PageText.Item.of(b, languages.from())).toList());
         onText.accept(text);
         if (text.items().isEmpty()) return text;
         server.ensureRunning(MODEL);
-        return text.withEnglish(translator.translate(text.items().stream().map(PageText.Item::chinese).toList(), glossary));
+        return text.withEnglish(translator.translate(text.items().stream().map(PageText.Item::chinese).toList(), languages, glossary));
     }
 
     @Override
-    public PageText.Item processArea(BufferedImage page, Rectangle2D area, Map<String, String> glossary) throws Exception {
+    public PageText.Item processArea(BufferedImage page, Rectangle2D area, Languages languages, Map<String, String> glossary) throws Exception {
         Rectangle2D inside = area.createIntersection(new Rectangle2D.Double(0, 0, page.getWidth(), page.getHeight()));
         var crop = page.getSubimage((int) inside.getX(), (int) inside.getY(), (int) inside.getWidth(), (int) inside.getHeight());
         // Everything inside the box belongs together, however far apart the lines are.
@@ -66,16 +67,16 @@ public final class LocalPageWorker implements PageWorker {
         } else {
             var order = vertical ? ReadingOrder.RIGHT_TO_LEFT : ReadingOrder.LEFT_TO_RIGHT;
             var parts = BubbleGrouper.group(lines, order);
-            chinese = parts.stream().map(Bubble::text).collect(java.util.stream.Collectors.joining());
+            chinese = parts.stream().map(b -> b.text(languages.from())).collect(java.util.stream.Collectors.joining(languages.from().spaced() ? " " : ""));
         }
         var item = new PageText.Item(inside.getX(), inside.getY(), inside.getWidth(), inside.getHeight(), vertical, chinese, "", false);
-        return chinese.isBlank() ? item : item.withEnglish(translate(chinese, glossary), false);
+        return chinese.isBlank() ? item : item.withEnglish(translate(chinese, languages, glossary), false);
     }
 
     @Override
-    public String translate(String chinese, Map<String, String> glossary) throws Exception {
+    public String translate(String original, Languages languages, Map<String, String> glossary) throws Exception {
         server.ensureRunning(MODEL);
-        return translator.translate(List.of(chinese), glossary).getFirst();
+        return translator.translate(List.of(original), languages, glossary).getFirst();
     }
 
     @Override

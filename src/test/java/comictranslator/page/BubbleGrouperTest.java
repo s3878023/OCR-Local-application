@@ -37,9 +37,18 @@ class BubbleGrouperTest {
     }
 
     @Test
-    void knowsWhichTextIsChinese() {
+    void knowsWhichTextNeedsTranslating() {
         var bubbles = BubbleGrouper.group(List.of(line("WARNING 33", 0, 0, 100, 25), line("喂!", 0, 300, 100, 25)), ReadingOrder.LEFT_TO_RIGHT);
-        assertFalse(bubbles.get(0).hasChinese());
-        assertTrue(bubbles.get(1).hasChinese());
+        assertFalse(Language.CHINESE.matches(bubbles.get(0).text()));
+        assertTrue(Language.CHINESE.matches(bubbles.get(1).text()));
+        assertTrue(Language.FRENCH.matches(bubbles.get(0).text()));
+        assertTrue(Language.JAPANESE.matches("ドキドキ"));
+    }
+
+    @Test
+    void joinsWordsTheWayTheLanguageIsWritten() {
+        var lines = List.of(line("Bonjour mon", 100, 100, 150, 25), line("ami, c'est for-", 100, 130, 150, 25), line("midable!", 100, 160, 150, 25));
+        var bubble = BubbleGrouper.group(lines, ReadingOrder.LEFT_TO_RIGHT).getFirst();
+        assertEquals("Bonjour mon ami, c'est formidable!", bubble.text(Language.FRENCH));
     }
 }

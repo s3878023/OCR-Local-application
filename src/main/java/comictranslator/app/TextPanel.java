@@ -1,5 +1,6 @@
 package comictranslator.app;
 
+import comictranslator.page.Languages;
 import comictranslator.page.PageText;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-/** The English beside the page: one card per bubble. The selected card can be edited. */
+/** The translations beside the page: one card per bubble. The selected card can be edited. */
 final class TextPanel extends BorderPane {
     interface Actions {
         void save(int index, String chinese, String english);
@@ -39,6 +40,8 @@ final class TextPanel extends BorderPane {
     private final Actions actions;
     private final VBox cards = new VBox(8);
     private final ScrollPane scroll = new ScrollPane(cards);
+    private final Label title = new Label();
+    private Languages languages = Languages.DEFAULT;
     private final Button add = new Button("Add missed text");
     private final IntegerProperty selected = new SimpleIntegerProperty(-1), hovered = new SimpleIntegerProperty(-1);
     /** While the page is being worked on, editing is off so nothing can be overwritten. */
@@ -46,10 +49,10 @@ final class TextPanel extends BorderPane {
     private List<VBox> shown = List.of();
     private PageText text;
 
-    TextPanel(Actions actions) {
+    /** languageBar holds the language menus shown above the translations. */
+    TextPanel(Actions actions, Node languageBar) {
         this.actions = actions;
         getStyleClass().add("text-panel");
-        var title = new Label("English");
         title.getStyleClass().add("panel-title");
         var space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
@@ -60,7 +63,9 @@ final class TextPanel extends BorderPane {
         var header = new HBox(8, title, space, add);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("panel-header");
-        setTop(header);
+        languageBar.getStyleClass().add("language-bar");
+        setTop(new VBox(languageBar, header));
+        setLanguages(languages);
         cards.getStyleClass().add("cards");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -81,6 +86,11 @@ final class TextPanel extends BorderPane {
 
     BooleanProperty busyProperty() {
         return busy;
+    }
+
+    void setLanguages(Languages chosen) {
+        languages = chosen;
+        title.setText(chosen.to().toString());
     }
 
     /** Null means the page's text isn't known yet, and the message says why. */
@@ -122,7 +132,7 @@ final class TextPanel extends BorderPane {
         english.getStyleClass().add(waiting ? "waiting" : "english");
         english.setMinHeight(Region.USE_PREF_SIZE);
         var row = new HBox(10, number, english);
-        var chinese = new Label(item.chinese().isBlank() ? "(no Chinese text could be read here)" : item.chinese() + (item.edited() ? "   · edited" : ""));
+        var chinese = new Label(item.chinese().isBlank() ? "(no text could be read here)" : item.chinese() + (item.edited() ? "   · edited" : ""));
         chinese.setWrapText(true);
         chinese.getStyleClass().add("chinese");
         chinese.setMinHeight(Region.USE_PREF_SIZE);
@@ -146,7 +156,7 @@ final class TextPanel extends BorderPane {
         });
         var main = button("Save", save);
         main.getStyleClass().add("primary");
-        card.getChildren().setAll(note("English"), english, note("Chinese (fix it if it was misread, then translate again)"), chinese,
+        card.getChildren().setAll(note(languages.to().toString()), english, note(languages.from() + " (fix it if it was misread, then translate again)"), chinese,
                 new HBox(8, main, button("Translate again", () -> actions.translateAgain(index, chinese.getText().strip())),
                         button("Cancel", () -> fill(card, index, true))));
         english.requestFocus();

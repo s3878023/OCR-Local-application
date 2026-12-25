@@ -52,4 +52,6 @@ trap ollama_stop EXIT
 ollama_ready || find "$OLLAMA_MODELS/blobs" -name "*-partial-*" -size 0 2>/dev/null | while read -r f; do rm -f "${f%-partial-*}"-partial*; done
 ollama_start
 run_all libs_ qwen_ gemma_
-echo "3/3 Done. Run scripts/check.sh to check that each item works."
+echo "3/3 The app"
+"$ROOT/scripts/package.sh"
+echo "Setup finished. Run scripts/check.sh to check that each item works."

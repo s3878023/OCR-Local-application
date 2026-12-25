@@ -15,8 +15,9 @@ public record Bubble(Rectangle2D area, List<TextLine> lines) {
         return lines.stream().filter(TextLine::vertical).count() * 2 > lines.size();
     }
 
-    /** English signs and page numbers need no translation. */
-    public boolean hasChinese() {
-        return text().codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN);
+    /** The lines joined the way the language is written: with spaces, and words split over two lines made whole. */
+    public String text(Language language) {
+        if (!language.spaced()) return text();
+        return lines.stream().map(l -> l.text().strip()).collect(Collectors.joining(" ")).replaceAll("(?<=\\p{L})- (?=\\p{L})", "");
     }
 }

@@ -1,5 +1,6 @@
 package comictranslator.app;
 
+import comictranslator.page.Languages;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javafx.scene.control.Button;
@@ -13,12 +14,15 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** Names and their fixed English. */
+/** Names and their fixed translations, for one pair of languages. */
 final class GlossaryDialog extends Dialog<Map<String, String>> {
     private final VBox rows = new VBox(8);
 
-    GlossaryDialog(Map<String, String> entries) {
-        setTitle("Glossary");
+    private final Languages languages;
+
+    GlossaryDialog(Map<String, String> entries, Languages languages) {
+        this.languages = languages;
+        setTitle("Glossary: " + languages.from() + " to " + languages.to());
         var intro = new Label("Names here are always translated the same way. Changes apply to pages translated from now on. To update a page you have already read, choose Retry page.");
         intro.setWrapText(true);
         entries.forEach(this::addRow);
@@ -39,9 +43,9 @@ final class GlossaryDialog extends Dialog<Map<String, String>> {
 
     private void addRow(String chinese, String english) {
         var from = new TextField(chinese);
-        from.setPromptText("Chinese name");
+        from.setPromptText(languages.from() + " name");
         var to = new TextField(english);
-        to.setPromptText("English name");
+        to.setPromptText(languages.to() + " name");
         var remove = new Button("Remove");
         var row = new HBox(8, from, to, remove);
         remove.setOnAction(e -> rows.getChildren().remove(row));
