@@ -16,26 +16,49 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** Does the work on this computer with PaddleOCR and Ollama. The models load on first use, so the window opens quickly. */
-public final class LocalPageWorker implements PageWorker {
+public final class LocalPageWorker implements PageWorker, ModelInstaller {
     /** The user's choice in stage 3. The full name matters: plain "qwen3.5:9b" is a different, larger build. */
     static final String MODEL = "qwen3.5:9b-q4_K_M";
 
-    private final Path root;
+    private final Folders folders;
     private final OllamaServer server;
-    private final Translator translator = new OllamaTranslator(OllamaServer.ADDRESS, MODEL);
+    private final Translator translator;
     private PaddleOcr ocr;
 
-    public LocalPageWorker(Path root) {
-        this.root = root;
-        this.server = new OllamaServer(root);
+    LocalPageWorker(Folders folders, int port) {
+        this.folders = folders;
+        server = new OllamaServer(folders.ollama(), folders.translationModels(), folders.data(), port);
+        translator = new OllamaTranslator(server.address(), MODEL);
+    }
+
+    /** For the version in the project folder. */
+    LocalPageWorker(Path root) {
+        this(Folders.project(root), OllamaServer.PROJECT_PORT);
+    }
+
+    @Override
+    public boolean installed() {
+        return server.installed(MODEL);
+    }
+
+    @Override
+    public void download(Progress progress, BooleanSupplier stopped) throws Exception {
+        // Keeps the Mac awake until the download ends, or the app closes.
+        var awake = new ProcessBuilder("/usr/bin/caffeinate", "-i", "-w", String.valueOf(ProcessHandle.current().pid())).start();
+        try {
+            server.download(MODEL, progress::update, stopped);
+        } finally {
+            awake.destroy();
+        }
     }
 
     private synchronized PaddleOcr ocr() throws Exception {
-        Path models = root.resolve("models/ocr");
-        if (!Files.exists(models.resolve("rec/inference.onnx"))) throw new java.io.IOException("The text-reading models aren't installed. Run scripts/setup.sh to install them.");
+        Path models = folders.ocr();
+        if (!Files.exists(models.resolve("rec/inference.onnx"))) throw new java.io.IOException("The text-reading models are missing. Install the app again, or run scripts/setup.sh.");
         if (ocr == null) ocr = new PaddleOcr(models);
         return ocr;
     }

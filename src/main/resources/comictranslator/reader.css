@@ -44,6 +44,10 @@
 .text-box.selected { -fx-stroke: #0a66d8; -fx-stroke-width: 3; -fx-fill: rgba(10, 102, 216, 0.10); }
 .drawing-box { -fx-fill: rgba(10, 102, 216, 0.15); -fx-stroke: #0a66d8; -fx-stroke-width: 2; }
 
+.first-run { -fx-font-size: 15px; -fx-padding: 40; }
+.first-run .quiet { -fx-text-fill: -quiet; -fx-font-size: 13px; }
+.first-run .problem { -fx-background-color: -bad; -fx-text-fill: -bad-ink; -fx-padding: 10 12; -fx-background-radius: 8; }
+.large { -fx-font-size: 15px; -fx-padding: 8 18; }
 .primary { -fx-base: #0a66d8; -fx-text-fill: white; }
 .status-bar { -fx-background-color: -surface; -fx-border-color: -line transparent transparent transparent; -fx-padding: 6 12; -fx-min-height: 32; }
 .error-bar { -fx-background-color: -bad; -fx-padding: 8 12; }

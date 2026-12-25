@@ -89,6 +89,7 @@ final class Reader extends BorderPane implements AutoCloseable {
             ahead = new ToggleButton("Translate whole comic");
     private final Label bookStatus = new Label();
     private final ProgressBar bookProgress = new ProgressBar(0);
+    private final Button support = new Button("Support this project");
     /** Pages that can't be opened, so translating the whole comic doesn't get stuck on them. */
     private final Set<Integer> skipped = new HashSet<>();
     private final Button previous = button("◀", "Previous page (left arrow)", () -> show(this.index - 1));
@@ -238,12 +239,22 @@ final class Reader extends BorderPane implements AutoCloseable {
         return errorBar;
     }
 
+    /** The button is hidden until there is a page to open. */
+    void showSupport(Runnable openPage) {
+        support.setOnAction(e -> openPage.run());
+        support.setManaged(true);
+        support.setVisible(true);
+    }
+
     private HBox statusBar() {
+        support.setFocusTraversable(false);
+        support.setManaged(false);
+        support.setVisible(false);
         progress.setPrefWidth(180);
         progress.setVisible(false);
         var space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        var bar = new HBox(12, status, progress, space, bookStatus, bookProgress);
+        var bar = new HBox(12, status, progress, space, bookStatus, bookProgress, support);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("status-bar");
         return bar;

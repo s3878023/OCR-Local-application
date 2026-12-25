@@ -156,6 +156,22 @@ with VS Code running. Still recheck `~/.m2`, `~/.ollama` and `~/.openjfx` after 
 - The app is signed only for local use. It isn't notarised, so share the project, not the app.
 - Icon: `src/main/icon/icon.icns`. Java errors go to `data/logs/app.log`.
 
+## Version for other people (built 2026-12-25, not published yet)
+- The user wants people without coding knowledge to visit a website, press Download and start. Free version: no Apple
+  Developer account, so users approve the app once under Privacy & Security.
+- `scripts/release.sh [version]` (about 25 s) builds `release/Comic-Translator.dmg` (269 MB, git-ignored). It holds its own
+  Java, text-reading models and Ollama (without the MLX parts, which this model doesn't use). To publish, attach the DMG to a
+  GitHub release: the website links to `releases/latest/download/Comic-Translator.dmg`.
+- `app/Folders` decides where files are. The standalone app keeps models and translations in `~/Comic Translator` and uses
+  port 11536; the project version uses 11535. For tests, set `COMIC_TRANSLATOR_FOLDER`.
+- `WelcomeView` downloads Qwen (6.6 GB) on first use through Ollama. `OLLAMA_NOPRUNE` is needed: without it Ollama deletes the
+  finished parts of a stopped download when it starts. `repairDownloads` rewrites empty progress files.
+- When testing with copied model files, never start Ollama without `OLLAMA_NOPRUNE`: it deletes them and downloads again.
+- Website: `docs/` (plain HTML, for GitHub Pages from `main`, folder `/docs`). `docs/config.js` holds the support link and the
+  AdSense numbers; empty means hidden. The app's support button uses `Project.SUPPORT_URL`.
+- No ads inside the app: AdSense forbids it, and the app is private and offline.
+- `THIRD-PARTY.md` lists the licences of everything in the download. TranslateGemma isn't included.
+
 ## Language packs (step 1 built, steps 2 and 3 proposed)
 The user wants people to be able to download whichever language they want from inside the app.
 - Qwen already covers the languages, so a pack is only a small text-reading model (8 to 13 MB, PaddlePaddle on Hugging

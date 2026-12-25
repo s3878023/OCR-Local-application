@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic Translator: read comics in your language, on your Mac</title>
+<meta name="description" content="A free Mac app that translates comics on your own computer. Open a comic and read the translation beside the page. Private, and works offline.">
+<meta property="og:title" content="Comic Translator">
+<meta property="og:description" content="Read comics in your language. A free, private Mac app that works offline.">
+<meta property="og:image" content="https://s3878023.github.io/OCR-Local-application/images/app.jpg">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <div class="brand"><img src="images/icon.png" alt="" width="52" height="52">Comic Translator</div>
+      <h1>Read comics in your language</h1>
+      <p class="lead">Drop in a comic. The app reads the text in each speech bubble and shows you the translation. It all happens on your Mac, so your comics stay private.</p>
+      <a class="button" href="https://github.com/s3878023/OCR-Local-application/releases/latest/download/Comic-Translator.dmg">Download for Mac</a>
+      <p class="quiet">Free, 269 MB. For Macs with an M1 chip or newer and macOS 14 or later.</p>
+    </div>
+    <div>
+      <figure class="panel translated">
+        <img src="images/panel-original.jpg" width="1500" height="1230" alt="A comic panel. A girl wakes up and sees a floating city. Her thoughts are in Chinese.">
+        <img class="english" src="images/panel-english.jpg" width="1500" height="1230" alt="The same panel with her thoughts in English: No way! I forgot to close the window before bed again. What a fierce wind! But why can I see Komona City from here?">
+      </figure>
+      <div class="switch">
+        <button type="button" data-show="original" aria-pressed="false">Original</button>
+        <button type="button" data-show="english" aria-pressed="true">English</button>
+        <span class="quiet">Translated by the app</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Set it up once</h2>
+    <ol class="steps">
+      <li><div><h3>Download and install</h3><p>Open the downloaded file and drag Comic Translator onto the Applications folder.</p></div></li>
+      <li><div><h3>Allow it to open</h3><p>macOS asks about apps from makers it doesn't know. You approve it once, as shown below.</p></div></li>
+      <li><div><h3>Get the translator</h3><p>The app offers a 6.6 GB download the first time. You can stop and continue it. After that, no internet is needed.</p></div></li>
+      <li><div><h3>Drop in a comic</h3><p>The page you're on is translated first, then the rest of the comic while you read.</p></div></li>
+    </ol>
+    <div class="note">
+      <h3>How to allow it to open</h3>
+      <ol>
+        <li>Open Comic Translator. When macOS says it can't check the app, choose <strong>Done</strong>. Don't choose Move to Trash.</li>
+        <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, and scroll down to Security.</li>
+        <li>Next to the message about Comic Translator, choose <strong>Open Anyway</strong> and confirm with your password.</li>
+      </ol>
+      <p class="quiet">This happens because the app isn't registered with Apple, which costs a yearly fee. All of its code is <a href="https://github.com/s3878023/OCR-Local-application">public on GitHub</a>, so anyone can check what it does.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The page and its translation, side by side</h2>
+    <img class="window" src="images/app.jpg" width="2000" height="1265" loading="lazy" alt="The app's window: small pages on the left, a comic page with numbered speech bubbles in the middle, and the numbered English translations on the right.">
+    <div class="facts">
+      <div><h3>Follow the numbers</h3><p>Each bubble has a number that matches its translation. Click one and both light up.</p></div>
+      <div><h3>Fix anything</h3><p>Edit a line, redraw a box, or set how a character's name is always translated.</p></div>
+      <div><h3>Pick up where you left off</h3><p>Finished pages are saved, and each comic opens at the page you were reading.</p></div>
+    </div>
+  </section>
+
+  <section id="ad" hidden aria-label="Advertisement"><small>Advertisement</small></section>
+
+  <section>
+    <h2>What it works with</h2>
+    <table>
+      <tr><th scope="row">Comics in</th><td>Chinese, Japanese, English, Spanish, French, German, Portuguese, Italian and Indonesian. Chinese has been tested the most.</td></tr>
+      <tr><th scope="row">Translated to</th><td>English, Vietnamese, Chinese, Japanese, Korean, Thai, Indonesian, Spanish, French, German, Portuguese, Italian, Russian and Hindi</td></tr>
+      <tr><th scope="row">Files</th><td>CBZ, ZIP, PDF, JPG, PNG, WEBP and folders of images</td></tr>
+      <tr><th scope="row">Your Mac</th><td>M1 chip or newer, macOS 14 or later, and 9 GB of free space. 16 GB of memory is recommended.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Is it really private?</summary><p>Yes. The text is read and translated on your Mac. The app has no account, no ads and no tracking, and your comics are never uploaded. It uses the internet only to download the translator.</p></details>
+    <details><summary>How good are the translations?</summary><p>Good enough to follow and enjoy a story, but not perfect. It sometimes misses a stylised sound effect or picks the wrong word. You can correct any line yourself.</p></details>
+    <details><summary>How fast is it?</summary><p>About 10 seconds for a page with a lot of text on an M2 Mac. The first page takes longer, because the translator has to load.</p></details>
+    <details><summary>Does it work on Windows or older Macs?</summary><p>Not at the moment. Macs with an Intel chip aren't supported either.</p></details>
+    <details><summary>How do I remove it?</summary><p>Quit the app. Move Comic Translator from Applications to the Trash, and do the same with the Comic Translator folder in your home folder. That folder holds the translator and your saved translations. macOS may keep a few very small settings files, as it does for every app.</p></details>
+    <details><summary>Which comics can I use?</summary><p>Comics you own or are allowed to use, for your own reading. The app doesn't include or find comics.</p></details>
+  </section>
+
+  <section id="support" hidden>
+    <h2>Support this project</h2>
+    <p>Comic Translator is free. If you enjoy it, you can help keep it going.</p>
+    <a class="button" href="#">Support the project</a>
+  </section>
+</main>
+<footer>
+  <p class="quiet">The comic shown is <a href="https://www.peppercarrot.com">Pepper&amp;Carrot</a> by David Revoy, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changes: cropped, with numbers, boxes and automatic translations added. David Revoy isn't connected with this app.</p>
+  <p class="quiet"><a href="https://github.com/s3878023/OCR-Local-application">Code on GitHub</a> · <a href="https://github.com/s3878023/OCR-Local-application/issues">Report a problem</a> · <a href="https://github.com/s3878023/OCR-Local-application/blob/main/THIRD-PARTY.md">Free software used</a></p>
+</footer>
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

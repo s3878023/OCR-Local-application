@@ -6,6 +6,9 @@ no accounts, no paid services, and your comics are never uploaded.
 
 **Status: you can read comics while the whole book is translated in the background. It opens like any other Mac app.**
 
+**Just want to use it?** [Get the app from the website](https://s3878023.github.io/OCR-Local-application/). It needs no
+setup. The rest of this page is for installing it from the code.
+
 - [What you need](#what-you-need)
 - [Install it](#install-it)
 - [Open the app](#open-the-app)

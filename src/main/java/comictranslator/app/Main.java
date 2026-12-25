@@ -5,14 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import javafx.application.Application;
 
-/** Starts the app. Keeps every file the app writes inside the project folder. */
+/** Starts the app. Keeps the files it writes in one place: the project folder, or "Comic Translator" in the home folder. */
 public final class Main {
     private Main() {}
 
-    /** The folder holding tools, models and data. */
-    static Path root() {
-        return Path.of(System.getProperty("comictranslator.home", "")).toAbsolutePath().normalize();
-    }
+    static final Folders FOLDERS = Folders.find();
 
     /** The Open window makes macOS save its size and last folder in ~/Library/Preferences, whatever home folder is set. */
     private static void removeMacSettings() {
@@ -31,14 +28,14 @@ public final class Main {
     }
 
     public static void main(String[] args) throws Exception {
-        if (!Files.isDirectory(root().resolve("models/ocr"))) {
+        if (!Files.isDirectory(FOLDERS.ocr())) {
             // Shown by macOS, so nothing is written next to an app that was moved.
             new ProcessBuilder("/usr/bin/osascript", "-e", "display alert \"Comic Translator can't find its files\" message "
                     + "\"Keep the app in its project folder, next to the tools, models and data folders. If those are missing, run scripts/setup.sh.\"")
                     .start().waitFor();
             return;
         }
-        Path data = root().resolve("data"), tmp = Files.createDirectories(data.resolve("tmp"));
+        Path data = FOLDERS.data(), tmp = Files.createDirectories(data.resolve("tmp"));
         if (System.getProperty("jpackage.app-version") != null) { // the Mac app has no Terminal window to show errors in
             Path logs = Files.createDirectories(data.resolve("logs"));
             System.setErr(new PrintStream(Files.newOutputStream(logs.resolve("app.log")), true));

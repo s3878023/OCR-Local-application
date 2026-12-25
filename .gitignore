@@ -4,6 +4,7 @@
 /libraries/
 /data/
 /target/
+/release/
 /Comic Translator.app/
 .DS_Store
 /.vscode/
