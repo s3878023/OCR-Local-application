@@ -1,26 +1,88 @@
 # Comic Translator
 
-A Mac app that reads Chinese comics and shows the English next to the original page. It runs entirely on your
-computer with free tools. **Status: you can read and translate comics page by page. Whole-book translation and a normal Mac app come next.**
+A Mac app that reads Chinese comics (Simplified and Traditional) and shows the English next to the original page. It
+runs entirely on your own computer with free tools: no accounts, no paid services, and your comics are never uploaded.
 
-## Everything is in this folder
-| Folder | What's in it |
+**Status: you can read and translate comics page by page. Whole-book translation and a normal Mac app come next.**
+
+- [What you need](#what-you-need)
+- [Install it](#install-it)
+- [Open the app](#open-the-app)
+- [Use it](#use-it)
+- [Move your translations to another Mac](#move-your-translations-to-another-mac)
+- [If something goes wrong](#if-something-goes-wrong)
+- [Update or remove it](#update-or-remove-it)
+- [Install each part by hand](#install-each-part-by-hand)
+- [Let an AI assistant install it for you](#let-an-ai-assistant-install-it-for-you)
+
+## What you need
+
+| | |
 |---|---|
-| `tools` | Java, Maven and Ollama |
-| `models` | Text-reading and translation models (about 10 GB) |
-| `libraries` | Building blocks used by the app |
-| `data` | Saved results, settings, logs and temporary files |
+| **Mac** | Apple Silicon (M1 or newer). Intel Macs, Windows and Linux aren't supported |
+| **macOS** | 14 (Sonoma) or newer |
+| **Memory** | 16 GB recommended |
+| **Free disk space** | About 15 GB |
+| **Internet** | For the installation (about 10.6 GB) and the first time you open the app |
 
-**To remove everything:** quit the app, drag this folder to the Trash and empty the Trash. This also deletes your
-saved translations, so keep your original comics somewhere else.
+To check your Mac, open the Apple menu and choose **About This Mac**. **Chip** should say Apple M1 or newer.
+
+## Install it
+
+Open **Terminal** (press Cmd + Space, type `Terminal`, press Return). Copy these commands one at a time, and press
+Return after each.
+
+**1. Install Apple's Command Line Tools.** They include Git, which downloads the code. If a window opens, click
+**Install** and wait for it to finish. If it says they are already installed, carry on.
+
+```bash
+xcode-select --install
+```
+
+**2. Download the code.** This creates a folder called `OCR-Local-application` in your home folder.
+
+```bash
+cd ~ && git clone https://github.com/s3878023/OCR-Local-application.git
+```
+
+**3. Go into the folder.**
+
+```bash
+cd ~/OCR-Local-application
+```
+
+**4. Download the tools and models.** This is about 10.6 GB, so it can take from several minutes to a few hours,
+depending on your internet. Keep the Mac awake. If it stops, run the same command again and it continues.
+
+```bash
+./scripts/setup.sh
+```
+
+It has finished when you see `3/3 Done`.
+
+**5. Check that everything works.** The last lines should include `ALL CHECKS PASSED`.
+
+```bash
+./scripts/check.sh
+```
 
 ## Open the app
-Double-click **Open Comic Translator.command** in this folder. A small Terminal window opens too; leave it open while
-you read. If macOS refuses to open the file, right-click it, choose **Open**, then **Open** again.
+
+In Finder, open the `OCR-Local-application` folder and double-click **Open Comic Translator.command**. A small Terminal
+window opens too; leave it open while you read.
+
+If macOS refuses to open the file, right-click it, choose **Open**, then **Open** again. You can also start the app from
+Terminal:
+
+```bash
+~/OCR-Local-application/scripts/run.sh
+```
 
 ## Use it
-Drop a comic on the window, or choose **Open file** or **Open folder**. Each page is translated when you open it and
-saved, so it appears at once next time. The first page takes longer because the models have to load.
+
+Drop a comic on the window, or choose **Open file** or **Open folder**. JPG, PNG, WEBP, CBZ, ZIP, PDF and folders of
+images work. Each page is translated when you open it and saved, so it appears at once next time. The first page takes
+about 20 seconds because the models have to load.
 
 | To do this | Do this |
 |---|---|
@@ -36,40 +98,114 @@ saved, so it appears at once next time. The first page takes longer because the 
 | Start a page again | **Retry page** |
 | Fix the English for a name | **Glossary**. It applies to pages translated from then on |
 | Change the bubble order | **Order**. Automatic suits most comics |
+| Close the app | Cmd + Q. Everything is saved automatically |
 
 CBR files aren't supported: convert them to CBZ, or unpack them and open the folder.
 
-## Setup
-You need an Apple Silicon Mac with macOS 14 or newer, 16 GB of memory and about 15 GB of free space.
-In a terminal opened in this folder:
+## Move your translations to another Mac
+
+GitHub holds only the code. Your translations, edits and glossary are in the `data` folder on your Mac.
+
+1. Install the app on the new Mac, using the steps above.
+2. Close the app on both Macs.
+3. Copy every file in `data` whose name starts with `comics.db` into the `data` folder on the new Mac.
+4. Copy your comics too. They can go anywhere, because translations are matched to the pictures, not their location.
+
+Or copy the whole project folder with an external drive or AirDrop. It contains everything, so nothing needs installing.
+
+## If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| `git: command not found` or a message about developer tools | Do step 1 again and wait until it has finished |
+| `This setup is for Apple Silicon Macs only` | This Mac has an Intel chip, so the app can't run on it |
+| Setup stops or says `FAILED` | Check your internet and free space, then run `./scripts/setup.sh` again |
+| `CHECKSUM MISMATCH` | The download was damaged. Run `./scripts/setup.sh` again |
+| `permission denied` when running a script | Run `chmod +x scripts/*.sh *.command` in the project folder, then try again |
+| The app doesn't open | Run `./scripts/check.sh`, then look in `data/logs/app.log` |
+| "This page couldn't be translated" | Choose **Retry page**. If it keeps happening, look in `data/logs/ollama.log` |
+| The Mac becomes very slow | Close other large apps. The translation model needs about 7 GB of memory |
+
+## Update or remove it
+
+**Update** to the newest version, from the project folder:
 
 ```bash
-./scripts/setup.sh
+git pull && ./scripts/setup.sh
 ```
 
-It downloads about 10.6 GB. If it is interrupted, run it again and it continues. Then check that everything works:
+**Remove** it: quit the app, drag the project folder to the Trash and empty the Trash. This also deletes your saved
+translations. Nothing is installed anywhere else on your Mac, apart from Apple's Command Line Tools.
+
+| Folder | What's in it |
+|---|---|
+| `tools` | Java, Maven and Ollama |
+| `models` | Text-reading and translation models (about 10 GB) |
+| `libraries` | Building blocks used by the app |
+| `data` | Saved translations, settings, logs and temporary files |
+
+## Install each part by hand
+
+You only need this if `setup.sh` can't download something, for example on a restricted network. Download the file in a
+browser, put it in place, then run `./scripts/setup.sh` again: it skips what is already there.
+
+| Part | Size | Download | Where it goes |
+|---|---|---|---|
+| Java 21 (Temurin 21.0.13.1+2) | 200 MB | [Adoptium on GitHub](https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2): `OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz` | Unpack it. Rename the unpacked folder to `java` and put it in `tools`, so that `tools/java/Contents/Home` exists |
+| Maven 3.9.16 | 9 MB | [Maven Central](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/): `apache-maven-3.9.16-bin.tar.gz` | Unpack it. Rename the unpacked folder to `maven` and put it in `tools`, so that `tools/maven/bin` exists |
+| Ollama 0.40.26 | 199 MB | [Ollama on GitHub](https://github.com/ollama/ollama/releases/tag/v0.40.26): `ollama-darwin.tgz` | Unpack it into `tools/ollama`, so that `tools/ollama/ollama` exists |
+| Text finder (PP-OCRv6) | 62 MB | [PaddlePaddle on Hugging Face](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx/tree/main): `inference.onnx` and `inference.yml` | `models/ocr/det` |
+| Text reader (PP-OCRv6) | 77 MB | [PaddlePaddle on Hugging Face](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx/tree/main): `inference.onnx` and `inference.yml` | `models/ocr/rec` |
+
+The rest can't be downloaded in a browser. `setup.sh` gets the app's libraries (about 100 MB) from Maven Central, two
+tiny settings files from Hugging Face, and the translation models from Ollama: `qwen3.5:9b-q4_K_M` (6.6 GB, used by the app) and `translategemma:4b` (3.3 GB, only
+for comparing).
+
+If macOS blocks a file you downloaded in a browser, run this in the project folder. It removes the "downloaded from the
+internet" mark from the `tools` folder only:
 
 ```bash
-./scripts/check.sh
+xattr -dr com.apple.quarantine tools
 ```
 
-## Try the text reading
-```bash
-./scripts/read-pages.sh
+## For developers
+
+`./scripts/read-pages.sh [folder]` prints the text found on a folder of pages, and `./scripts/compare-models.sh`
+compares the two translation models. Both use test pages in `data/test-pages`, which aren't in Git. The tests used
+*Pepper&Carrot* by David Revoy (www.peppercarrot.com), licensed under
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Requirements, decisions and progress
+are in [CLAUDE.md](CLAUDE.md).
+
+## Let an AI assistant install it for you
+
+Use an assistant that can run commands on your Mac, such as Claude Code. A normal chat website can't install anything.
+Open the assistant in the folder where you want the app, then copy and paste this whole message:
+
+```text
+Please install and start the Comic Translator app on this Mac. I'm not an expert, so explain things in plain language.
+
+The code is here: https://github.com/s3878023/OCR-Local-application
+
+1. Check this computer first: chip, macOS version, memory and free disk space. The app needs an Apple Silicon Mac (M1
+   or newer), macOS 14 or newer, about 15 GB of free space and ideally 16 GB of memory. If it doesn't fit, stop and
+   tell me why. Don't try to work around it.
+2. If the code isn't here yet, download it with git clone. If Apple's Command Line Tools are missing, tell me exactly
+   what to click to install them.
+3. Read README.md and CLAUDE.md in the project folder. CLAUDE.md describes the computer the app was built on, so rely
+   on your own checks for this one. Read scripts/setup.sh so you know what it does.
+4. Before downloading, show me each item with its size and source, and wait for my OK. Use only the sources in
+   setup.sh.
+5. Run ./scripts/setup.sh. It downloads about 10.6 GB, so run it in the background and tell me how it is going. If it
+   stops, find out why and run it again. It continues where it left off.
+6. Run ./scripts/check.sh. Everything has to pass. If something fails, show me the error, fix the cause and check
+   again. Don't skip a check.
+7. Open "Open Comic Translator.command" and make sure the app window appears. Then show me how to open my first comic.
+
+Rules:
+- Keep everything inside the project folder. Don't use Homebrew, don't install anything system-wide and don't change my
+  shell settings.
+- Use only free, local tools. No paid services, cloud models or accounts.
+- Never ask me for a password in this chat. If macOS needs one, tell me where to type it.
+- Ask me before deleting anything, changing the app's code, or uploading anything to GitHub.
+- At the end, tell me what was installed, how much space it uses, how to open the app and how to remove it.
 ```
-
-This reads the 8 test pages, prints the Chinese text it finds and saves copies with numbered boxes in
-`data/test-pages/results`. To use your own pages, add the folder's path in quotes after the command.
-
-## Compare the translation models
-```bash
-./scripts/compare-models.sh
-```
-
-This takes about 3 minutes and writes `data/translation-comparison.html`. Double-click that file to open it.
-
-The test pages are from *Pepper&Carrot* by David Revoy (www.peppercarrot.com), licensed under
-[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). They are not included in Git.
-
-## If you move this folder
-Everything finds its own location, so moving or renaming the folder is fine. Quit the app first.
